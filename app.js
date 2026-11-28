@@ -1375,7 +1375,7 @@ const answer='Doğru parçayı veya uyumluluğu kontrol edebilmem için hangi Dy
 setBubbleAnswer(loading,answer);state.chat.push({q,answer,model:'',effectiveQuestion:context.effectiveQuestion});return;
 }
 const photoParts=[];if(photo)photoParts.push(await imageForAI(photo.file));
-const directPartMatch=/hazne|filtre|batarya|şarj aleti|adaptör|başlık|boru/i.test(context.effectiveQuestion)&&/parça|kod/i.test(context.effectiveQuestion)&&matches.some(r=>/parça adı\s*:\s*(?:şeffaf toz )?hazne/i.test(r.content||'')&&/parça kodu\s*:/i.test(r.content||''));
+const directPartMatch=!/stok|mevcut|satış|bulunuyor/i.test(q)&&/hazne|filtre|batarya|şarj aleti|adaptör|başlık|boru/i.test(context.effectiveQuestion)&&/parça|kod/i.test(context.effectiveQuestion)&&matches.some(r=>/parça adı\s*:\s*(?:şeffaf toz )?hazne/i.test(r.content||'')&&/parça kodu\s*:/i.test(r.content||''));
 const assessment=directPartMatch?{decision:'answer',reason:'Bilgi bankasında sorulan parçaya ait açık parça adı ve kod eşleşmesi bulundu.'}:await assessKnowledge(context.effectiveQuestion,model,matches,context.historyText,photoParts);
 if(assessment.decision==='clarify'){
 const answer=assessment.clarifying_question||'Doğru yönlendirebilmem için cihazınızın tam modelini paylaşır mısınız?';
