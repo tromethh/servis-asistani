@@ -1541,7 +1541,16 @@ async function runApprovedResearch(ctx){
    webContext=relevant.slice(0,4).map((r,i)=>'[DYSON TÜRKİYE '+(i+1)+'] '+r.title+'\n'+r.url+'\n'+String(r.content||'').slice(0,4200)).join('\n\n');
    if(relevant.length){
     const prompt='Kullanıcının sorusunu yalnızca aşağıdaki resmî Dyson Türkiye sayfalarına dayanarak yanıtla. Bilgi Hazinesi içeriğini kullanma; web yanıtını ayrı tut. Önce doğrudan sonucu ver. Desteklenmeyen kod, stok, uyumluluk veya teknik özellik üretme. Kısa cevap ver; ayrıntı istenmedikçe 1-3 cümle.\nSORU: '+effectiveQuestion+'\nMODEL: '+(model||'Belirtilmedi')+'\nDYSON TÜRKİYE KAYNAKLARI:\n'+webContext;
-    answer=await callAI([{text:prompt}],'Yalnızca resmî Dyson Türkiye kaynaklarının açıkça desteklediği teknik bilgileri ver.');
+    try{
+     answer=await callAI([{text:prompt}],'Yalnızca resmî Dyson Türkiye kaynaklarının açıkça desteklediği teknik bilgileri ver.');
+    }catch(error){
+     card.remove();
+     const general=await runGeneralResearch({bubble,question,effectiveQuestion,model,matches,photoParts:ctx.photoParts||[]});
+     answer=general.answer||'';
+     webContext=general.results.map(r=>String(r.content||r.snippet||'')).join('\\n');
+     if(!general.results.length)return {results:[],answer:'SONUÇ YOK',webContext:''};
+     relevant=[];
+    }
     const officialAnswerLower=answer.toLocaleLowerCase('tr-TR');
     if(['bulunamadı','yeterli bilgi yok','doğrulayamıyorum','kaynakta yer almıyor','bilgi bulunmuyor'].some(term=>officialAnswerLower.includes(term))){
      card.remove();
