@@ -812,7 +812,7 @@ async function analyzeBatchFiles(){
    let raw='';
    if(f.type==='application/pdf'||f.name.toLowerCase().endsWith('.pdf')){
     const txt=await pdfText(f);
-    const prompt='Bu PDF dosyasını tek başına teknik bilgi kaydına dönüştür. Metni düzenle, önemli adımları ve uyarıları koru. Kaynakta olmayan bilgi ekleme. Yalnızca şu JSON yapısını döndür: {"title":"...","category":"Genel","group":"Geneli","content":"..."}\nDosya: '+f.name+'\n'+txt;
+    const prompt='Bu PDF dosyasını tek başına teknik bilgi kaydına dönüştür. Metni düzenle, önemli adımları ve uyarıları koru. Kaynakta olmayan bilgi ekleme. Kategori yalnızca şu sabit listeden seçilebilir: Genel, Arıza, Kurulum, Bakım, Parça Kodları, Süreçler, Temizlik, Kişisel Bakım. Yeni kategori oluşturma. Yalnızca şu JSON yapısını döndür: {"title":"...","category":"Genel","group":"Geneli","content":"..."}\nDosya: '+f.name+'\n'+txt;
     raw=await callAI([{text:prompt}],'Teknik servis dokümanlarını yapılandırılmış kayda dönüştür. Geçerli JSON döndür.');
    }else if(f.type.startsWith('image/')){
     const part=await imageForAI(f);
