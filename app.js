@@ -1307,37 +1307,36 @@ function partTypeTerms(type){
 function resolvePartDetails(question,effectiveQuestion,matches){
  const currentType=detectPartType(question);
  let type=currentType||detectPartType(effectiveQuestion);
- let model=extractDysonModel(question)||extractDysonModel(effectiveQuestion)||'';
  const history=[...state.chat].slice(-12).reverse();
- let historyCode='',historyName='';
+ let historyCode='',historyName='',model=extractDysonModel(question)||extractDysonModel(effectiveQuestion)||'';
  for(const item of history){
   const itemType=detectPartType(String(item.q||'')+' '+String(item.effectiveQuestion||''));
   const codes=String(item.answer||'').match(/\b\d{5,}-\d{2,}\b/g)||[];
   if(!type&&itemType)type=itemType;
   if(!historyCode&&codes.length&&(!type||!itemType||itemType===type)){
-   historyCode=codes[0];
-   historyName=itemType||type;
+   historyCode=codes[0];historyName=itemType||type;
   }
   if(type&&historyCode)break;
  }
- const terms=partTypeTerms(type);
+ const terms=partTypeTerms(type).sort((a,b)=>b.length-a.length);
+ const escapeRegExp=value=>String(value).replace(/[.*+?^$()|[\]\\]/g,'\\$&');
  let recordCode='';
  for(const record of matches||[]){
-  const title=String(record.title||'').toLocaleLowerCase('tr-TR');
   const content=String(record.content||'');
-  const lines=content.split(/\r?\n|\\n/);
-  for(const line of lines){
-   if(!/\b\d{5,}-\d{2,}\b/.test(line))continue;
-   const low=line.toLocaleLowerCase('tr-TR');
-   const whole=(title+' '+content.slice(0,900)).toLocaleLowerCase('tr-TR');
-   if(!type||terms.some(t=>low.includes(t)||title.includes(t)||whole.includes(t))){
-    recordCode=(line.match(/\b\d{5,}-\d{2,}\b/)||[])[0]||'';
-    if(recordCode)break;
-   }
+  for(const term of terms){
+   const t=escapeRegExp(term);
+   const forward=new RegExp('(?:^|[|\\n•])\\s*[-*]?\\s*(?:parça adı\\s*:\\s*)?'+t+'(?:\\s*\\([^)]*\\))?\\s*(?:\\||:|,|–|-)\\s*(?:parça kodu\\s*:\\s*)?(\\d{5,}-\\d{2,})','i');
+   const m=content.match(forward);
+   if(m){recordCode=m[1];break;}
+   const reverse=new RegExp('parça kodu\\s*:\\s*(\\d{5,}-\\d{2,})[^\\n|]{0,100}?(?:parça adı\\s*:\\s*)?'+t,'i');
+   const rev=content.match(reverse);
+   if(rev){recordCode=rev[1];break;}
+   const line=content.split(/\r?\n/).find(row=>row.toLocaleLowerCase('tr-TR').includes(term.toLocaleLowerCase('tr-TR'))&&/\b\d{5,}-\d{2,}\b/.test(row));
+   if(line){recordCode=(line.match(/\b\d{5,}-\d{2,}\b/)||[])[0]||'';if(recordCode)break;}
   }
   if(recordCode)break;
  }
- const code=currentType?recordCode||historyCode:historyCode||recordCode;
+ const code=recordCode||historyCode;
  const name=type||historyName||'yedek parça';
  return {type:name,code,model};
 }
