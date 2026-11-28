@@ -30,7 +30,7 @@ records: [],
 trash: [],
 libraryTrashOpen: false,
 libraryRecentOpen: false,
-chat: [],
+chat: loadJSON('nova_chat',[]),
 photo: null,
 pendingFiles: [],
 batchMode:false,
@@ -1233,7 +1233,7 @@ return map[m]||[m];
 function resolveConversation(question){
 const history=state.chat.slice(-8),prior=[...history].reverse().find(x=>x&&(x.q||x.effectiveQuestion));
 const explicitModel=extractDysonModel(question);
-const model=explicitModel||(prior?.model||'');
+const model=explicitModel||(prior?.model||extractDysonModel(prior?.effectiveQuestion||prior?.q||''));
 const shortFollowup=question.trim().split(/\s+/).length<=8&&history.length>0&&(
 /^(peki|ya|hangisi|bunun|buna|bu|şu|v\s?\d|sv\s?\d|gen\s?5|için|ondan|aynısı|farkı|nasıl|neden|stok|stokta|stoklarda|mevcut|satılıyor|satışta|var mı|bulunuyor mu|kaç para|ne kadar|nerede|uyar mı|uyumlu mu)\b/i.test(question.trim())||
 /\b(stok|stokta|stoklarda|mevcut|satılıyor|satışta|var mı|bulunuyor mu|kaç para|ne kadar|nerede|uyar mı|uyumlu mu|peki|hangisi|bunun|buna)\b/i.test(question)
@@ -1387,7 +1387,7 @@ const answer=await callAI([...photoParts,{text:prompt}],aiRules);
 loading.lastChild.textContent=answer;state.chat.push({q,answer,model,effectiveQuestion:context.effectiveQuestion});attachAnswerFeedback(loading,q,answer,matches[0]||null);
 const related=matches[0]||null;if(related){const relatedBtn=document.createElement('button');relatedBtn.type='button';relatedBtn.className='related-record-link';relatedBtn.textContent='İlgili kaydı görüntüle · '+related.title;relatedBtn.dataset.relatedRecord=related.id;loading.append(relatedBtn);}
 }
-const history=loadJSON('nova_chat',[]);history.push({q,answer:loading.textContent,at:new Date().toISOString()});saveJSON('nova_chat',history.slice(-30));
+const history=loadJSON('nova_chat',[]);history.push({q,answer:loading.textContent,model,effectiveQuestion:context.effectiveQuestion,at:new Date().toISOString()});saveJSON('nova_chat',history.slice(-30));
 }catch(e){setBubbleAnswer(loading,'Yanıt oluşturulamadı: '+e.message+'\n\nBağlantı ve sunucu ayarları kontrol edilmeli. Kayıtlı ilgili bilgi sayısı: '+searchRecords(q).length+'.');}
 finally{send.disabled=false;scrollChatToBottom('smooth');}
 }
