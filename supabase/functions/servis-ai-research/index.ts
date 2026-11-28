@@ -53,6 +53,8 @@ async function fetchPageText(rawUrl: string): Promise<string> {
   }
 }
 
+const requestBuckets = new Map<string, { count: number; resetAt: number }>();
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") {
@@ -62,6 +64,17 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
+    const ip = (req.headers.get("x-forwarded-for") || "unknown").split(",")[0].trim();
+    const now = Date.now();
+    const bucket = requestBuckets.get(ip);
+    if (bucket && bucket.resetAt > now && bucket.count >= 12) {
+      return new Response(JSON.stringify({ error: "Çok sık araştırma isteği gönderildi. Bir dakika sonra tekrar deneyin." }), {
+        status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    if (!bucket || bucket.resetAt <= now) requestBuckets.set(ip, { count: 1, resetAt: now + 60000 });
+    else bucket.count += 1;
+
     const body = await req.json();
     const query = String(body?.query || "").trim().slice(0, 500);
     if (!query) {
