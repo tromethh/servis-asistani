@@ -1403,7 +1403,7 @@ function resolvePartDetails(question,effectiveQuestion,matches){
 function resolveMultiPartCodeList(question,matches){
  const q=String(question||'').toLocaleLowerCase('tr-TR');
  const types=[];
- if(/standart\\s+filtre/.test(q))types.push('standart filtre');
+ if(/standart\s+filtre/.test(q))types.push('standart filtre');
  if(/mavi\s+(?:renkli\s+)?hepa\s+filtre|hepa\s+filtre\s+mavi/.test(q))types.push('mavi HEPA filtre');
  if(/toz\s+haznesi|hazne/.test(q))types.push('hazne');
  if(types.length<2)return '';
@@ -1413,7 +1413,7 @@ function resolveMultiPartCodeList(question,matches){
   for(const record of rows){code=extractPartCodeFromRecord(record,type);if(code)break;}
   return code?type+' · '+code:null;
  });
- return result.every(Boolean)?result.map(x=>'• '+x).join('\\n'):'';
+ return result.every(Boolean)?result.map(x=>'• '+x).join('\n'):'';
 }
 function resolveContextualFilterCodeList(question){
  const q=String(question||'').toLocaleLowerCase('tr-TR');
