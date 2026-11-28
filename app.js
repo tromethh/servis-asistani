@@ -1356,12 +1356,12 @@ function resolvePartDetails(question,effectiveQuestion,matches){
 
 function resolveFilterComparison(matches){
  for(const record of (matches||[]).filter(isPartCodeRecord)){
-  const rows=[...String(record.content||'').matchAll(/(?:^|\\|)\\s*Filtre\\s*\\|\\s*(\\d{5,}-\\d{2,})\\s*\\|\\s*([^|\\n]*)/gi)]
+  const rows=[...String(record.content||'').matchAll(/Filtre\s*\|\s*(\d{5,}-\d{2,})\s*\|\s*([^|\n]*)/gi)]
    .map(m=>({code:m[1],description:String(m[2]||'').trim()}));
   const blue=rows.find(x=>/mavi|hepa/i.test(x.description));
   const standard=rows.find(x=>x!==blue&&!/hepa/i.test(x.description));
   if(standard&&blue){
-   return 'V12 filtre kayıtlarına göre:\\n\\n• Standart filtre: '+standard.code+'\\n• Mavi HEPA filtre: '+blue.code+'\\n\\nKayıtta standart filtrenin kirleticileri odaya geri sızdırmak yerine hapsettiği belirtiliyor. Mavi HEPA filtre için yalnızca mavi HEPA tanımı yer alıyor; iki filtrenin performans farkına ilişkin ek teknik bilgi kayıtlı değil.';
+   return 'V12 filtre kayıtlarına göre:\n\n• Standart filtre: '+standard.code+'\n• Mavi HEPA filtre: '+blue.code+'\n\nKayıtta standart filtrenin kirleticileri odaya geri sızdırmak yerine hapsettiği belirtiliyor. Mavi HEPA filtre için yalnızca mavi HEPA tanımı yer alıyor; iki filtrenin performans farkına ilişkin ek teknik bilgi kayıtlı değil.';
   }
  }
  return '';
@@ -1517,7 +1517,7 @@ async function sendQuestion(){
   const stockQuestion=/stok|stokta|mevcut|satışta|satın alınabilir|sepete ekle|haber ver/i.test(q);
   const partCodeQuestion=/\b(?:parça|yedek\s*parça|başlık|filtre|hazne|batarya|boru|adaptör|rulo)\s+(?:parça\s*)?kodu\b|parça\s*numarası|kodunu\b/i.test(q);
   const details=resolvePartDetails(q,context.effectiveQuestion,matches);
-  const filterComparisonIntent=/standart\\s+filtre.*(?:mavi.*hepa|hepa.*mavi)|(?:mavi.*hepa|hepa.*mavi).*standart\\s+filtre/i.test(q);
+  const filterComparisonIntent=/standart\s+filtre.*(?:mavi.*hepa|hepa.*mavi)|(?:mavi.*hepa|hepa.*mavi).*standart\\s+filtre/i.test(q);
   const filterComparison=filterComparisonIntent?resolveFilterComparison(matches):'';
   if(partCodeQuestion&&!details.code){
    const answer='Bilgi Hazinesi kayıtlarında '+(details.type||'istenen parça')+' için doğrulanmış bir parça kodu bulunmuyor. Kod tahmin etmiyorum.';
