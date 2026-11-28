@@ -104,34 +104,60 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    // Arama sorgusu daima Dyson Türkiye alan adıyla sınırlandırılır.
-    const searchUrl = "https://html.duckduckgo.com/html/?q=" + encodeURIComponent("site:dyson.com.tr " + query);
-    const upstream = await fetch(searchUrl, {
-      headers: {
-        "User-Agent": "Mozilla/5.0 (compatible; DysonTechnicalAssistant/1.0)",
-        "Accept": "text/html,application/xhtml+xml",
-      },
-      signal: AbortSignal.timeout(18000),
-    });
-    if (!upstream.ok) throw new Error("Arama sağlayıcısı HTTP " + upstream.status);
+    // Arama motorları yalnızca Dyson Türkiye sayfalarını keşfetmek için kullanılır.
+    // Arama motorlarının kendi sayfaları veya başka alan adları AI bağlamına aktarılmaz.
+    const searchQuery = "site:dyson.com.tr " + query;
+    const searchEndpoints = [
+      "https://html.duckduckgo.com/html/?q=" + encodeURIComponent(searchQuery),
+      "https://www.bing.com/search?q=" + encodeURIComponent(searchQuery),
+    ];
 
-    const html = await upstream.text();
     const results: Array<{ title: string; url: string; snippet: string }> = [];
-    // DuckDuckGo HTML yapısında href ve class sırası değişebildiğinden
-    // tüm bağlantıları tarayıp result__a sınıfını ayrıca kontrol et.
-    const anchors = html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi);
-    for (const anchor of anchors) {
-      if (results.length >= 8) break;
-      const attributes = anchor[1] || "";
-      const classMatch = attributes.match(/\bclass=["']([^"']*)["']/i);
-      if (!classMatch || !classMatch[1].split(/\s+/).includes("result__a")) continue;
-      const hrefMatch = attributes.match(/\bhref=["']([^"']+)["']/i);
-      if (!hrefMatch) continue;
-      const url = unwrapUrl(hrefMatch[1]);
-      if (!url || !isAllowedDysonUrl(url)) continue;
-      const title = stripHtml(anchor[2]);
-      if (!title || results.some((item) => item.url === url)) continue;
+    const addSearchResult = (rawHref: string, rawTitle: string) => {
+      const url = unwrapUrl(rawHref);
+      const title = stripHtml(rawTitle);
+      if (!url || !isAllowedDysonUrl(url) || !title) return;
+      if (results.some((item) => item.url === url)) return;
       results.push({ title, url, snippet: "" });
+    };
+
+    for (const endpoint of searchEndpoints) {
+      if (results.length >= 8) break;
+      try {
+        const upstream = await fetch(endpoint, {
+          headers: {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0 Safari/537.36",
+            "Accept": "text/html,application/xhtml+xml",
+            "Accept-Language": "tr-TR,tr;q=0.9,en;q=0.8",
+          },
+          signal: AbortSignal.timeout(12000),
+        });
+        if (!upstream.ok) continue;
+        const html = await upstream.text();
+
+        // DuckDuckGo sonuç bağlantıları.
+        const anchors = html.matchAll(/<a\\b([^>]*)>([\\s\\S]*?)<\\/a>/gi);
+        for (const anchor of anchors) {
+          const attributes = anchor[1] || "";
+          const classMatch = attributes.match(/\\bclass=["']([^"']*)["']/i);
+          if (!classMatch || !classMatch[1].split(/\\s+/).includes("result__a")) continue;
+          const hrefMatch = attributes.match(/\\bhref=["']([^"']+)["']/i);
+          if (hrefMatch) addSearchResult(hrefMatch[1], anchor[2]);
+          if (results.length >= 8) break;
+        }
+
+        // Bing sonuçları: Dyson alan adına giden başlık bağlantıları.
+        if (results.length < 8) {
+          const headings = html.matchAll(/<h2\\b[^>]*>\\s*<a\\b([^>]*)>([\\s\\S]*?)<\\/a>\\s*<\\/h2>/gi);
+          for (const heading of headings) {
+            const hrefMatch = (heading[1] || "").match(/\\bhref=["']([^"']+)["']/i);
+            if (hrefMatch) addSearchResult(hrefMatch[1], heading[2]);
+            if (results.length >= 8) break;
+          }
+        }
+      } catch {
+        // İlk arama motoru başarısızsa ikinci motor denenir.
+      }
     }
 
     // Yalnızca dyson.com.tr ve alt alan adları kabul edilir; başka alan adları hiçbir aşamada modele aktarılmaz.
