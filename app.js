@@ -1308,10 +1308,7 @@ yes.disabled=true;no.disabled=true;yes.textContent='Araştırılıyor…';
 const progress=document.createElement('p');progress.className='research-progress';progress.textContent='Yalnızca resmî Dyson Türkiye kaynakları kontrol ediliyor…';wrap.append(progress);
 try{
 const url=cfg.supabaseUrl.replace(/\/$/,'')+'/functions/v1/servis-ai-research';
-const response=await fetch(url,{method:'POST',headers:headers({'Content-Type':'application/json'}),body:JSON.stringify({query:effectiveQuestion+(isComponentStock&&partCodes.length?' | PARÇA KODU: '+partCodes.join(', '):''),model})});
-const payload=await response.json().catch(()=>({}));
-if(!response.ok)throw new Error(payload.error||payload.message||'İnternet araştırma servisine ulaşılamadı.');
-const results=Array.isArray(payload.results)?payload.results:[];
+
 const currentText=effectiveQuestion+' '+question;
 const matchText=(matches||[]).map(r=>[r.title,r.content].join(' ')).join(' ');
 const isGeneralInventory=/hangi cihaz(?:lar|ların)|hangi model(?:ler|lerin)|tüm cihazlar|tüm modeller|genel yedek parça stok/i.test(currentText);
@@ -1322,6 +1319,10 @@ const partCodes=[...new Set(componentLines.flatMap(line=>{
  return m?[m[1]]:[];
 }))];
 const partCode=partCodes.join(', ')||'';
+const response=await fetch(url,{method:'POST',headers:headers({'Content-Type':'application/json'}),body:JSON.stringify({query:effectiveQuestion+(isComponentStock&&partCodes.length?' | PARÇA KODU: '+partCodes.join(', '):''),model})});
+const payload=await response.json().catch(()=>({}));
+if(!response.ok)throw new Error(payload.error||payload.message||'İnternet araştırma servisine ulaşılamadı.');
+const results=Array.isArray(payload.results)?payload.results:[];
 const officialResults=results.filter(r=>{
  try{
   const u=new URL(r.url);
