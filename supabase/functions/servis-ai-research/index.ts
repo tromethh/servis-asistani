@@ -119,13 +119,13 @@ Deno.serve(async (req: Request) => {
     const results: Array<{ title: string; url: string; snippet: string }> = [];
     // DuckDuckGo HTML yapısında href ve class sırası değişebildiğinden
     // tüm bağlantıları tarayıp result__a sınıfını ayrıca kontrol et.
-    const anchors = html.matchAll(/<a\\b([^>]*)>([\\s\\S]*?)<\\/a>/gi);
+    const anchors = html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi);
     for (const anchor of anchors) {
       if (results.length >= 8) break;
       const attributes = anchor[1] || "";
-      const classMatch = attributes.match(/\\bclass=["']([^"']*)["']/i);
+      const classMatch = attributes.match(/\bclass=["']([^"']*)["']/i);
       if (!classMatch || !classMatch[1].split(/\\s+/).includes("result__a")) continue;
-      const hrefMatch = attributes.match(/\\bhref=["']([^"']+)["']/i);
+      const hrefMatch = attributes.match(/\bhref=["']([^"']+)["']/i);
       if (!hrefMatch) continue;
       const url = unwrapUrl(hrefMatch[1]);
       if (!url || !isAllowedDysonUrl(url)) continue;
