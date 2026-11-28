@@ -1294,6 +1294,8 @@ return parsed;
 function detectPartType(text){
  const s=String(text||'').toLocaleLowerCase('tr-TR');
  if(/ana gövde|motor gövde|main body/.test(s))return 'ana gövde';
+ if(/mavi\\s+(?:renkli\\s+)?hepa\\s+filtre|hepa\\s+filtre\\s+mavi/.test(s))return 'mavi HEPA filtre';
+ if(/standart\\s+filtre/.test(s))return 'standart filtre';
  if(/toz haznesi|hazne/.test(s))return 'hazne';
  if(/filtre|hepa/.test(s))return 'filtre';
  if(/batarya|pil|battery/.test(s))return 'batarya';
@@ -1305,7 +1307,7 @@ function detectPartType(text){
  return '';
 }
 function partTypeTerms(type){
- const map={'ana gövde':['ana gövde','main body'],'hazne':['toz haznesi','hazne','dust bin'],'filtre':['filtre','filter','hepa'],'batarya':['batarya','pil','battery'],'şarj adaptörü':['şarj adaptörü','şarj cihazı','charger'],'başlık':['başlık','fırça başlığı','motorhead'],'boru':['uzatma borusu','boru','wand'],'rulo':['fırça rulosu','rulo','brush bar'],'kapak':['kapak','lid']};
+ const map={'ana gövde':['ana gövde','main body'],'hazne':['toz haznesi','hazne','dust bin'],'mavi HEPA filtre':['mavi HEPA filtre','mavi hepa','hepa filtre'],'standart filtre':['standart filtre','standard filter'],'filtre':['filtre','filter','hepa'],'batarya':['batarya','pil','battery'],'şarj adaptörü':['şarj adaptörü','şarj cihazı','charger'],'başlık':['başlık','fırça başlığı','motorhead'],'boru':['uzatma borusu','boru','wand'],'rulo':['fırça rulosu','rulo','brush bar'],'kapak':['kapak','lid']};
  return map[type]||[type];
 }
 function isPartCodeRecord(record){
@@ -1316,6 +1318,11 @@ function isPartCodeRecord(record){
 
 function extractPartCodeFromRecord(record,type){
  const content=String(record?.content||'');
+ if(type==='mavi HEPA filtre'||type==='standart filtre'){
+  const rows=[...content.matchAll(/Filtre\\s*\\|\\s*(\\d{5,}-\\d{2,})\\s*\\|\\s*([^|\\n]*)/gi)];
+  const wanted=type==='mavi HEPA filtre'?rows.find(m=>/mavi|hepa/i.test(m[2])):rows.find(m=>!/mavi|hepa/i.test(m[2]));
+  if(wanted)return wanted[1];
+ }
  const terms=partTypeTerms(type).sort((a,b)=>b.length-a.length);
  if(!terms.length)return '';
  const label=terms.join('|');
@@ -1334,7 +1341,8 @@ function resolvePartDetails(question,effectiveQuestion,matches){
  const explicitType=detectPartType(q);
  const contextualFollowup=/\b(peki|bu|bunun|buna|bu parça|bu parçanın|bu konuda|aynısı|ikisi|ikisini|ikisinin|her ikisini|stok|stokta|mevcut|farkı|görevi)\b/.test(q.toLocaleLowerCase('tr-TR'));
  const unrelatedProductContext=/airblade|supersonic|airwrap|purifier|corrale|airstrait/i.test(q+' '+context);
- const latestPart=unrelatedProductContext?null:history.find(item=>item&&item.partCode&&item.partType&&(!model||!item.model||extractDysonModel(item.model)===model));
+ const recentNonVacuum=[...history].reverse().find(item=>/airblade|supersonic|airwrap|purifier|corrale|airstrait/i.test(String(item?.q||item?.effectiveQuestion||'')));
+ const latestPart=(unrelatedProductContext||recentNonVacuum&&/\\b(bu cihaz|bu ürün|bunun)\\b/i.test(q))?null:history.find(item=>item&&item.partCode&&item.partType&&(!model||!item.model||extractDysonModel(item.model)===model));
  const contextType=detectPartType(context);
  const type=explicitType||(contextualFollowup&&latestPart?normalizeType(latestPart.partType):contextType);
  let historyCode='';
@@ -1354,6 +1362,21 @@ function resolvePartDetails(question,effectiveQuestion,matches){
 }
 
 
+function resolveMultiPartCodeList(question,matches){
+ const q=String(question||'').toLocaleLowerCase('tr-TR');
+ const types=[];
+ if(/standart\\s+filtre/.test(q))types.push('standart filtre');
+ if(/mavi\\s+(?:renkli\\s+)?hepa\\s+filtre|hepa\\s+filtre\\s+mavi/.test(q))types.push('mavi HEPA filtre');
+ if(/toz\\s+haznesi|hazne/.test(q))types.push('hazne');
+ if(types.length<2)return '';
+ const rows=(matches||[]).filter(isPartCodeRecord);
+ const result=types.map(type=>{
+  let code='';
+  for(const record of rows){code=extractPartCodeFromRecord(record,type);if(code)break;}
+  return code?type+' · '+code:null;
+ });
+ return result.every(Boolean)?result.map(x=>'• '+x).join('\\n'):'';
+}
 function resolveContextualFilterCodeList(question){
  const q=String(question||'').toLocaleLowerCase('tr-TR');
  const genericFilterCode=/\bfiltre\b/.test(q)&&/\b(?:parça\s*kodu|kodu|kodunu|kod\s*nedir)\b/.test(q)&&!/(standart|mavi|hepa)/.test(q);
@@ -1546,6 +1569,7 @@ async function sendQuestion(){
   const details=resolvePartDetails(q,context.effectiveQuestion,matches);
   const filterComparisonIntent=/standart\s+filtre.*(?:mavi.*hepa|hepa.*mavi)|(?:mavi.*hepa|hepa.*mavi).*standart\s+filtre/i.test(q);
   const filterComparison=filterComparisonIntent?resolveFilterComparison(matches):'';
+  const multiPartCodeList=partCodeQuestion?resolveMultiPartCodeList(q,matches):'';
   const contextualFilterCodeList=resolveContextualFilterCodeList(q);
   if(partCodeQuestion&&!details.code){
    const answer='Bilgi Hazinesi kayıtlarında '+(details.type||'istenen parça')+' için doğrulanmış bir parça kodu bulunmuyor. Kod tahmin etmiyorum.';
@@ -1579,20 +1603,22 @@ async function sendQuestion(){
    if(!loading.querySelector('.research-complete'))setBubbleAnswer(loading,'Resmî kaynak araştırması tamamlanamadı.');
   }else{
    const prompt='KULLANICI SORUSU:\n'+context.effectiveQuestion+'\nAKTİF MODEL: '+(model||'Belirtilmedi')+'\nÖNCEKİ KONUŞMA:\n'+(context.historyText||'Yok')+'\nBİLGİ HAZİNESİ KAYITLARI:\n'+recordContext(matches)+'\n\nYANIT STİLİ: Kullanıcının ne istediğini bağlamdan anla. Kod soruyorsa yalnızca doğru parça adı ve kodunu öne çıkar. Stok soruyorsa stok tahmini yapma. İlk cümlede doğrudan cevap ver. Gereksiz giriş yapma. Basit soruya kısa, açıklama veya karşılaştırma isteyen soruya yeterli ayrıntıda yanıt ver. Sadece kayıtların desteklediği bilgiyi aktar.';
-   answer=contextualFilterCodeList
-    ? contextualFilterCodeList
-    : partCodeQuestion&&details.code
+   answer=multiPartCodeList
+    ? multiPartCodeList
+    : contextualFilterCodeList
+     ? contextualFilterCodeList
+     : partCodeQuestion&&details.code
      ? (details.type+' · '+details.code)
      : filterComparison
      ? filterComparison
      : await callAI([...photoParts,{text:prompt}],aiRules);
    setBubbleAnswer(loading,answer);loading.classList.add('knowledge-result');
-   state.chat.push({q,answer,model,effectiveQuestion:context.effectiveQuestion,partType:details.type,partCode:contextualFilterCodeList?'':details.code});
+   state.chat.push({q,answer,model,effectiveQuestion:context.effectiveQuestion,partType:details.type,partCode:contextualFilterCodeList||multiPartCodeList?'':details.code});
    attachAnswerFeedback(loading,q,answer,matches[0]||null);
    if(matches[0]){
     const relatedBtn=document.createElement('button');relatedBtn.type='button';relatedBtn.className='related-record-link';relatedBtn.textContent='İlgili kaydı görüntüle · '+matches[0].title;relatedBtn.dataset.relatedRecord=matches[0].id;loading.append(relatedBtn);
    }
-   if(partCodeQuestion&&details.code&&!contextualFilterCodeList){
+   if(partCodeQuestion&&details.code&&!contextualFilterCodeList&&!multiPartCodeList){
     runApprovedResearch({bubble:loading,question:q,effectiveQuestion:context.effectiveQuestion,model,matches,silent:true});
    }else addSuggestedQuestions(loading,q,answer,model,matches);
   }
