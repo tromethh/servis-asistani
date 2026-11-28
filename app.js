@@ -1290,7 +1290,7 @@ if(!response.ok)throw new Error(payload.error||payload.message||'İnternet araş
 const results=Array.isArray(payload.results)?payload.results:[];
 if(!results.length)throw new Error('Bu sorgu için kullanılabilir internet kaynağı bulunamadı.');
 progress.textContent='Kaynaklar incelendi; teknik yanıt hazırlanıyor…';
-const webContext=results.slice(0,7).map((r,i)=>'[İNTERNET KAYNAĞI '+(i+1)+'] '+r.title+'\nURL: '+r.url+'\nAçıklama: '+r.snippet).join('\n\n');
+const webContext=results.slice(0,7).map((r,i)=>'[İNTERNET KAYNAĞI '+(i+1)+'] '+r.title+'\nURL: '+r.url+'\nArama özeti: '+r.snippet+'\nSayfa içeriği: '+String(r.content||'').slice(0,4200)).join('\n\n');
 const prompt='Kullanıcının teknik sorusunu yanıtla. Bilgi bankası yetersiz kaldığı için kullanıcı internet araştırmasına açıkça izin verdi.\nÖnce bilgi bankası kayıtlarını, sonra internet kaynaklarını değerlendir. Kaynaklar arasında çelişki varsa belirt.\nKaynakların desteklemediği parça kodu veya uyumluluk iddiası üretme. Resmî Dyson kaynaklarına öncelik ver; kaynakların niteliği belirsizse bunu söyle.\nKısa, doğal ve uzman bir teknik destek yanıtı ver.\nSORU: '+effectiveQuestion+'\nAKTİF MODEL: '+(model||'Belirtilmedi')+'\nBİLGİ BANKASI:\n'+recordContext(matches)+'\nİNTERNET ARAŞTIRMASI:\n'+webContext;
 const answer=await callAI([{text:prompt}],'Sen kaynak karşılaştırması yapan Dyson teknik uzmanısın. Yalnızca verilen kaynakların desteklediği bilgileri aktar. Kaynak uydurma.');
 progress.textContent=answer;
