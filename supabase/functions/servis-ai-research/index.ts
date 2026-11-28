@@ -162,11 +162,11 @@ Deno.serve(async (req: Request) => {
 
         // Bing RSS sonuçları, HTML sayfa sınıflarından bağımsız olarak okunur.
         if (endpoint.includes("format=rss")) {
-          const items = html.matchAll(/<item\\b[^>]*>([\\s\\S]*?)<\\/item>/gi);
+          const items = html.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi);
           for (const item of items) {
             const block = item[1] || "";
-            const titleMatch = block.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i);
-            const linkMatch = block.match(/<link[^>]*>([\\s\\S]*?)<\\/link>/i);
+            const titleMatch = block.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+            const linkMatch = block.match(/<link[^>]*>([\s\S]*?)<\/link>/i);
             if (titleMatch && linkMatch) addSearchResult(stripHtml(linkMatch[1]), titleMatch[1]);
             if (results.length >= 8) break;
           }
