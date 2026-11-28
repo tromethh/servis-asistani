@@ -19,6 +19,16 @@ function stripHtml(value: string): string {
   return decodeHtml(value.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ")).trim();
 }
 
+function isAllowedDysonUrl(rawUrl: string): boolean {
+  try {
+    const url = new URL(rawUrl);
+    const host = url.hostname.toLowerCase();
+    return url.protocol === "https:" && (host === "dyson.com.tr" || host.endsWith(".dyson.com.tr"));
+  } catch {
+    return false;
+  }
+}
+
 function unwrapUrl(raw: string): string {
   const decoded = decodeHtml(raw);
   try {
@@ -26,7 +36,7 @@ function unwrapUrl(raw: string): string {
     const redirect = url.searchParams.get("uddg");
     const candidate = redirect ? decodeURIComponent(redirect) : url.href;
     const finalUrl = new URL(candidate);
-    return ["http:", "https:"].includes(finalUrl.protocol) ? finalUrl.href : "";
+    return isAllowedDysonUrl(finalUrl.href) ? finalUrl.href : "";
   } catch {
     return "";
   }
@@ -34,20 +44,30 @@ function unwrapUrl(raw: string): string {
 
 async function fetchPageText(rawUrl: string): Promise<string> {
   try {
-    const url = new URL(rawUrl);
-    if (!["http:", "https:"].includes(url.protocol)) return "";
-    const response = await fetch(url.href, {
-      headers: { "User-Agent": "Mozilla/5.0 (compatible; DysonTechnicalAssistant/1.0)", "Accept": "text/html" },
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!response.ok) return "";
-    const type = response.headers.get("content-type") || "";
-    if (!type.includes("text/html")) return "";
-    const html = (await response.text()).slice(0, 700000);
-    const body = html
-      .replace(/<(script|style|nav|footer|header|noscript|svg)[^>]*>[\s\S]*?<\/\1>/gi, " ")
-      .replace(/<br\s*\/?>|<\/p>|<\/li>|<\/h[1-6]>/gi, "\n");
-    return stripHtml(body).slice(0, 5200);
+    let currentUrl = rawUrl;
+    for (let hop = 0; hop < 6; hop++) {
+      if (!isAllowedDysonUrl(currentUrl)) return "";
+      const response = await fetch(currentUrl, {
+        redirect: "manual",
+        headers: { "User-Agent": "Mozilla/5.0 (compatible; DysonTechnicalAssistant/1.0)", "Accept": "text/html" },
+        signal: AbortSignal.timeout(8000),
+      });
+      if ([301, 302, 303, 307, 308].includes(response.status)) {
+        const location = response.headers.get("location");
+        if (!location) return "";
+        currentUrl = new URL(location, currentUrl).href;
+        continue;
+      }
+      if (!response.ok) return "";
+      const type = response.headers.get("content-type") || "";
+      if (!type.toLowerCase().includes("text/html")) return "";
+      const html = (await response.text()).slice(0, 700000);
+      const body = html
+        .replace(/<(script|style|nav|footer|header|noscript|svg)[^>]*>[\\s\\S]*?<\\/\\1>/gi, " ")
+        .replace(/<br\\s*\\/?>|<\\/p>|<\\/li>|<\\/h[1-6]>/gi, "\\n");
+      return stripHtml(body).slice(0, 5200);
+    }
+    return "";
   } catch {
     return "";
   }
