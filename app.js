@@ -1646,7 +1646,8 @@ async function sendQuestion(){
    return;
   }
   const photoParts=[];if(photo)photoParts.push(await imageForAI(photo.file));
-  const interpretation=await interpretCustomerQuery(context.effectiveQuestion,context.historyText,photoParts);
+  const quickLookup=!photo&&q.trim().split(/\s+/).length<=14&&/(kod|stok|fiyat|ücret|uyumlu|parça|aksesuar|batarya|filtre|hazne)/i.test(q);
+  const interpretation=quickLookup?null:await interpretCustomerQuery(context.effectiveQuestion,context.historyText,photoParts);
   model=extractDysonModel(String(interpretation?.device_or_model||''))||model;
   const researchQuestion=[context.effectiveQuestion,...(interpretation?.search_queries||[])].filter(Boolean).join(' | ');
   let matches=expandedRecordSearch(context.effectiveQuestion,model,interpretation);
