@@ -499,6 +499,12 @@ try{return JSON.parse(m[0]);}catch{return null;}
 function categoryNames(){return [...DEFAULT_CATEGORIES];}
 function canonicalCategory(value,context=''){const hay=(String(value||'')+' '+String(context||'')).toLocaleLowerCase('tr-TR');if(value==='Sorulan Sorular')return value;if(DEFAULT_CATEGORIES.includes(value))return value;if(/kişisel bakım|airwrap|supersonic|corrale|airstrait|saç şekillendir|saç kurut/.test(hay))return 'Kişisel Bakım';if(/temizlik|yıkama|filtre temiz|tıkan|koku gider|hazne temiz/.test(hay))return 'Temizlik';if(/kurulum|montaj|ilk kullanım|setup|installation/.test(hay))return 'Kurulum';if(/bakım|servis aralığı|periyodik|kontrol listesi/.test(hay))return 'Bakım';if(/parça|aksesuar|yedek|stok kod|sku|ürün kod|parça kod|başlık|batarya|adaptör|filtre/.test(hay))return 'Parça Kodları';if(/arıza|hata|error|arıza kod|çözüm|sorun gider|fault/.test(hay))return 'Arıza';if(/garanti|iade|return|rtb|order aç|mail|e-?posta|süreç|prosedür|format|demo advice|müşteri|teslimat|ülke voltaj/.test(hay))return 'Süreçler';return 'Genel';}
 function normalizeAssignment(category,group,title='',content=''){const original=String(category||'').trim(),subgroup=String(group||'').trim(),canonical=canonicalCategory(original,[title,content,subgroup].join(' ')),generic=!subgroup||subgroup==='Geneli'||subgroup==='Genel';return {category:canonical,group:generic&&original&&!DEFAULT_CATEGORIES.includes(original)&&original!=='Sorulan Sorular'?original:(subgroup||'Geneli')};}
+function normalizeNewAssignment(category,group,title='',content=''){
+const a=normalizeAssignment(category,group,title,content);
+const allowed=new Set([...(state.categoryTree?.[a.category]||[]),...state.records.filter(r=>r.category===a.category).map(r=>r.group).filter(g=>g&&g!=='Geneli')]);
+if(a.group!=='Geneli'&&!allowed.has(a.group))a.group='Geneli';
+return a;
+}
 function normalizeCategoryTree(){const fixed={};DEFAULT_CATEGORIES.forEach(n=>{fixed[n]=Array.isArray(state.categoryTree?.[n])?[...state.categoryTree[n]]:[];});for(const old of Object.keys(state.categoryTree||{})){if(DEFAULT_CATEGORIES.includes(old)||old==='AktifMola')continue;const target=canonicalCategory(old);if(!fixed[target].includes(old))fixed[target].push(old);for(const child of (Array.isArray(state.categoryTree[old])?state.categoryTree[old]:[]))if(!fixed[target].includes(child))fixed[target].push(child);}state.categoryTree=fixed;saveJSON('nova_article_categories',fixed);}
 
 function refreshCategoryOptions(selected){
@@ -820,7 +826,7 @@ async function analyzeBatchFiles(){
     raw=await callAI([part,{text:prompt}],'Sen teknik servis fotoğraflarını tek tek analiz eden asistansın. Her görsel için yalnızca o görselin bilgisini çıkar. Geçerli JSON döndür.');
    }else throw new Error(f.name+' desteklenmeyen dosya türünde.');
    const parsed=parseJSON(raw)||{};
-    const assignment=normalizeAssignment(parsed.category||'Genel',parsed.group||'Geneli',parsed.title||f.name,parsed.content||raw);
+    const assignment=normalizeNewAssignment(parsed.category||'Genel',parsed.group||'Geneli',parsed.title||f.name,parsed.content||raw);
     state.batchDrafts.push({
     fileName:f.name,
     title:String(parsed.title||f.name.replace(/\.[^.]+$/,'')),
@@ -847,7 +853,7 @@ async function saveBatchRecords(){
  try{
   for(const d of selected){
    if(!d.title.trim()||!d.content.trim())throw new Error(d.fileName+' için başlık ve içerik boş bırakılamaz.');
-   const assignment=normalizeAssignment(d.category,d.group,d.title,d.content);
+   const assignment=normalizeNewAssignment(d.category,d.group,d.title,d.content);
     const rec={id:'nova_'+Date.now()+'_'+Math.random().toString(36).slice(2,9),category:assignment.category,group:assignment.group,title:d.title.trim(),content:d.content.trim(),updated_at:new Date().toISOString()};
    await saveCloudRecord(rec);
    state.records.unshift(normalize(rec));d.saved=true;saved++;
@@ -934,7 +940,7 @@ extracted.push('BİRLİKTE ANALİZ EDİLEN FOTOĞRAFLAR: '+imageNames.join(', ')
 const normalizeExtractedText=value=>String(value||'').replace(/\\r\\n/g,'\n').replace(/\\n/g,'\n').replace(/\\r/g,'\n').trim();
 const finalContent=[content,...extracted].map(normalizeExtractedText).filter(Boolean).join('\n\n\n--- EKLİ KAYNAK ---\n\n\n');
 
-const assignment=normalizeAssignment(aiCategory,aiGroup,title||aiTitle,finalContent);
+const assignment=normalizeNewAssignment(aiCategory,aiGroup,title||aiTitle,finalContent);
 state.draft={
 title:title||aiTitle||files[0]?.name.replace(/\.[^.]+$/,'')||'Yeni teknik bilgi',
 category:assignment.category,
@@ -1054,10 +1060,11 @@ const originalText=btn.textContent;
 btn.textContent='Kaydediliyor…';
 
 try{
+const assignment=normalizeNewAssignment($('reviewCategory').value,$('reviewGroup').value.trim()||'Geneli',$('reviewTitle').value,$('reviewContent').value);
 const rec={
 id:'nova_'+Date.now()+'_'+Math.random().toString(36).slice(2,8),
-category:$('reviewCategory').value,
-group:$('reviewGroup').value.trim()||'Geneli',
+category:assignment.category,
+group:assignment.group,
 title:$('reviewTitle').value.trim(),
 content:$('reviewContent').value.trim(),
 updated_at:new Date().toISOString()
