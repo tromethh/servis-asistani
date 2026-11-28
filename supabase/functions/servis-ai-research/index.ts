@@ -124,7 +124,7 @@ Deno.serve(async (req: Request) => {
       if (results.length >= 8) break;
       const attributes = anchor[1] || "";
       const classMatch = attributes.match(/\bclass=["']([^"']*)["']/i);
-      if (!classMatch || !classMatch[1].split(/\\s+/).includes("result__a")) continue;
+      if (!classMatch || !classMatch[1].split(/\s+/).includes("result__a")) continue;
       const hrefMatch = attributes.match(/\bhref=["']([^"']+)["']/i);
       if (!hrefMatch) continue;
       const url = unwrapUrl(hrefMatch[1]);
