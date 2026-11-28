@@ -63,7 +63,7 @@ async function fetchPageText(rawUrl: string): Promise<string> {
       if (!type.toLowerCase().includes("text/html")) return "";
       const html = (await response.text()).slice(0, 700000);
       const body = html
-        .replace(/<(script|style|nav|footer|header|noscript|svg)[^>]*>[\s\S]*?<\\/\\1>/gi, " ")
+        .replace(/<(script|style|nav|footer|header|noscript|svg)[^>]*>[\s\S]*?<\/\1>/gi, " ")
         .replace(/<br\s*\/?>|<\/p>|<\/li>|<\/h[1-6]>/gi, "\n");
       return stripHtml(body).slice(0, 5200);
     }
