@@ -1235,7 +1235,7 @@ const history=state.chat.slice(-8),prior=[...history].reverse().find(x=>x&&(x.q|
 const explicitModel=extractDysonModel(question);
 const model=explicitModel||(prior?.model||extractDysonModel(prior?.effectiveQuestion||prior?.q||''));
 const shortFollowup=question.trim().split(/\s+/).length<=8&&history.length>0&&(
-/^(peki|ya|hangisi|bunun|buna|bu|şu|v\s?\d|sv\s?\d|gen\s?5|için|ondan|aynısı|farkı|nasıl|neden|stok|stokta|stoklarda|mevcut|satılıyor|satışta|var mı|bulunuyor mu|kaç para|ne kadar|nerede|uyar mı|uyumlu mu)\b/i.test(question.trim())||
+/^(peki|ya|hangisi|bunun|buna|bu|şu|gen\s?5|için|ondan|aynısı|farkı|nasıl|neden|stok|stokta|stoklarda|mevcut|satılıyor|satışta|var mı|bulunuyor mu|kaç para|ne kadar|nerede|uyar mı|uyumlu mu)\b/i.test(question.trim())||
 /\b(stok|stokta|stoklarda|mevcut|satılıyor|satışta|var mı|bulunuyor mu|kaç para|ne kadar|nerede|uyar mı|uyumlu mu|peki|hangisi|bunun|buna)\b/i.test(question)
 );
 const previousQuestion=String(prior?.effectiveQuestion||prior?.q||'').replace(/\s*\[AKTİF MODEL:[^\]]+\]/gi,'').trim();
