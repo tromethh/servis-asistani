@@ -1333,7 +1333,8 @@ function resolvePartDetails(question,effectiveQuestion,matches){
  const normalizeType=value=>detectPartType(String(value||''))||String(value||'').toLocaleLowerCase('tr-TR');
  const explicitType=detectPartType(q);
  const contextualFollowup=/\b(peki|bu|bunun|buna|bu parça|bu parçanın|bu konuda|aynısı|ikisi|ikisinin|stok|stokta|mevcut|farkı|görevi)\b/i.test(q);
- const latestPart=history.find(item=>item&&item.partCode&&item.partType&&(!model||!item.model||extractDysonModel(item.model)===model));
+ const unrelatedProductContext=/airblade|supersonic|airwrap|purifier|corrale|airstrait/i.test(q+' '+context);
+ const latestPart=unrelatedProductContext?null:history.find(item=>item&&item.partCode&&item.partType&&(!model||!item.model||extractDysonModel(item.model)===model));
  const contextType=detectPartType(context);
  const type=explicitType||(contextualFollowup&&latestPart?normalizeType(latestPart.partType):contextType);
  let historyCode='';
