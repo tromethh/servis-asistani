@@ -1400,16 +1400,20 @@ async function runApprovedResearch(ctx){
   let answer='',webContext='';
   if(stockIntent){
    const item=relevant.find(r=>['in_stock','out_of_stock','not_listed'].includes(r.stockStatus));
-   if(!details.code)answer='Stok kontrolü için parçanın kesin kodunu bilgi bankasında veya konuşma bağlamında doğrulayamadım. Yanlış parçayı kontrol etmemek için stok durumu belirtmiyorum.';
-   else if(item?.stockStatus==='in_stock')answer='**'+details.type+' · '+details.code+'**\n<escape>Stokta Var</escape>';
-   else if(item?.stockStatus==='out_of_stock')answer='**'+details.type+' · '+details.code+'**\n<escape>Stokta Yok</escape>';
+   if(!silent&&details.code){
+    const bank=document.createElement('div');bank.className='bubble-content knowledge-result';
+    renderAssistantText(bank,'**'+details.type+' · '+details.code+'**');bubble.append(bank);
+   }
+   if(!details.code)answer='Parçanın kesin kodunu bilgi bankasında veya konuşma bağlamında doğrulayamadım. Yanlış parçayı kontrol etmemek için stok durumu belirtmiyorum.';
+   else if(item?.stockStatus==='in_stock')answer='**'+details.type+' · '+details.code+'**\nStokta Var';
+   else if(item?.stockStatus==='out_of_stock')answer='**'+details.type+' · '+details.code+'**\nStokta Yok';
    else answer='**'+details.type+' · '+details.code+'**\nDyson Türkiye sayfasında bu parçanın stok düğmesi doğrulanamadı.';
    webContext=relevant.slice(0,2).map(r=>String(r.content||'')).join('\n');
   }else{
    webContext=relevant.slice(0,4).map((r,i)=>'[DYSON TÜRKİYE '+(i+1)+'] '+r.title+'\n'+r.url+'\n'+String(r.content||'').slice(0,4200)).join('\n\n');
    if(relevant.length){
-    const prompt='Kullanıcının sorusunu yalnızca aşağıdaki bilgi bankası ve Dyson Türkiye resmî sayfalarına dayanarak yanıtla. Önce doğrudan sonucu ver. Bilgi bankası ve web kaynağını birbirine karıştırma; desteklenmeyen kod, stok, uyumluluk veya teknik özellik üretme. Kısa cevap ver; ayrıntı istenmedikçe 1-3 cümle.\nSORU: '+effectiveQuestion+'\nMODEL: '+(model||'Belirtilmedi')+'\nBİLGİ HAZİNESİ:\n'+recordContext(matches||[])+'\nDYSON TÜRKİYE:\n'+webContext;
-    answer=await callAI([{text:prompt}],'Yalnızca kaynakların açıkça desteklediği teknik bilgileri ver.');
+    const prompt='Kullanıcının sorusunu yalnızca aşağıdaki resmî Dyson Türkiye sayfalarına dayanarak yanıtla. Bilgi Hazinesi içeriğini kullanma; web yanıtını ayrı tut. Önce doğrudan sonucu ver. Desteklenmeyen kod, stok, uyumluluk veya teknik özellik üretme. Kısa cevap ver; ayrıntı istenmedikçe 1-3 cümle.\nSORU: '+effectiveQuestion+'\nMODEL: '+(model||'Belirtilmedi')+'\nDYSON TÜRKİYE KAYNAKLARI:\n'+webContext;
+    answer=await callAI([{text:prompt}],'Yalnızca resmî Dyson Türkiye kaynaklarının açıkça desteklediği teknik bilgileri ver.');
    }else answer='Dyson Türkiye’nin resmî sayfalarında bu soruyu doğrulayacak doğrudan bir kaynak bulamadım. Bu nedenle tahmin yürütmüyorum.';
   }
   if(silent){
@@ -1490,7 +1494,11 @@ async function sendQuestion(){
   let answer='';
   if(assessment.decision==='research'){
    loading.querySelector('.bubble-content')?.remove();
-   answer='';
+   if(matches.length){
+    const bankPrompt='Yalnızca Bilgi Hazinesi kayıtlarından, kullanıcının sorusuyla ilgili doğrulanabilen kısmı kısa şekilde ver. Web bilgisi kullanma ve kayıtlarda olmayan noktaları tamamlama. Bilgi eksikse bunu tek cümleyle belirt.\nSORU: '+context.effectiveQuestion+'\nKAYITLAR:\n'+recordContext(matches);
+    const bankAnswer=await callAI([...photoParts,{text:bankPrompt}],'Yalnızca Bilgi Hazinesi kayıtlarını kullanan teknik asistansın.');
+    const bankCard=document.createElement('div');bankCard.className='bubble-content knowledge-result';renderAssistantText(bankCard,bankAnswer);loading.append(bankCard);
+   }
    await runApprovedResearch({bubble:loading,question:q,effectiveQuestion:context.effectiveQuestion,model,matches});
    if(!loading.querySelector('.research-complete'))setBubbleAnswer(loading,'Resmî kaynak araştırması tamamlanamadı.');
   }else{
