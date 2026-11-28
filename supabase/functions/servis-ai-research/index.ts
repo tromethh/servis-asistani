@@ -33,11 +33,35 @@ function unwrapUrl(raw: string): string {
   const decoded = decodeHtml(raw);
   try {
     const url = new URL(decoded.startsWith("//") ? "https:" + decoded : decoded);
-    // URLSearchParams.get() zaten percent-encoding'i çözer; ikinci kez decode etmek URL'yi bozabilir.
-    const redirect = url.searchParams.get("uddg");
-    const candidate = redirect || url.href;
-    const finalUrl = new URL(candidate);
-    return isAllowedDysonUrl(finalUrl.href) ? finalUrl.href : "";
+
+    // DuckDuckGo yönlendirmesi.
+    const ddgTarget = url.searchParams.get("uddg");
+    if (ddgTarget) {
+      const candidate = new URL(ddgTarget);
+      return isAllowedDysonUrl(candidate.href) ? candidate.href : "";
+    }
+
+    // Bing sonuçları /ck/a?u=a1<base64url> biçiminde hedef URL taşır.
+    const bingTarget = url.searchParams.get("u");
+    if (bingTarget) {
+      let candidateText = bingTarget;
+      if (candidateText.startsWith("a1")) {
+        const encoded = candidateText.slice(2).replace(/-/g, "+").replace(/_/g, "/");
+        const padded = encoded + "=".repeat((4 - encoded.length % 4) % 4);
+        try {
+          candidateText = atob(padded);
+        } catch {
+          return "";
+        }
+      }
+      if (candidateText.startsWith("http://") || candidateText.startsWith("https://")) {
+        const candidate = new URL(candidateText);
+        return isAllowedDysonUrl(candidate.href) ? candidate.href : "";
+      }
+    }
+
+    // Yalnızca doğrudan Dyson Türkiye bağlantıları kabul edilir.
+    return isAllowedDysonUrl(url.href) ? url.href : "";
   } catch {
     return "";
   }
