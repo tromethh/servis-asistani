@@ -89,7 +89,8 @@ async function fetchPageText(rawUrl: string): Promise<string> {
       const html = (await response.text()).slice(0, 700000);
       const body = html
         .replace(/<(script|style|nav|footer|header|noscript|svg)[^>]*>[\s\S]*?<\/\1>/gi, " ")
-        .replace(/<br\s*\/?>|<\/p>|<\/li>|<\/h[1-6]>/gi, "\n");
+        .replace(/<br\s*\/?>|<\/p>|<\/li>|<\/h[1-6]>/gi, "
+");
       return stripHtml(body).slice(0, 5200);
     }
     return "";
@@ -137,11 +138,14 @@ Deno.serve(async (req: Request) => {
       "https://www.bing.com/search?q=" + encodeURIComponent(searchQuery),
     ];
 
-    const diagnostics = { endpoints: [] as Array<Record<string, unknown>>, parsedCandidates: 0, allowedDysonLinks: 0, fetchedPages: 0, usablePages: 0 };\n    const results: Array<{ title: string; url: string; snippet: string }> = [];
+    const diagnostics = { endpoints: [] as Array<Record<string, unknown>>, parsedCandidates: 0, allowedDysonLinks: 0, fetchedPages: 0, usablePages: 0 };
+    const results: Array<{ title: string; url: string; snippet: string }> = [];
     const addSearchResult = (rawHref: string, rawTitle: string) => {
-      diagnostics.parsedCandidates++;\n      const url = unwrapUrl(rawHref);
+      diagnostics.parsedCandidates++;
+      const url = unwrapUrl(rawHref);
       const title = stripHtml(rawTitle);
-      if (!url || !isAllowedDysonUrl(url) || !title) return;\n      diagnostics.allowedDysonLinks++;
+      if (!url || !isAllowedDysonUrl(url) || !title) return;
+      diagnostics.allowedDysonLinks++;
       if (results.some((item) => item.url === url)) return;
       results.push({ title, url, snippet: "" });
     };
@@ -203,7 +207,9 @@ Deno.serve(async (req: Request) => {
       content: await fetchPageText(item.url),
     })));
 
-    const verified = enriched.filter((item) => isAllowedDysonUrl(item.url) && item.content.length > 0);\n    diagnostics.usablePages = verified.length;\n    console.log("DYSON_RESEARCH_SUMMARY", JSON.stringify({ ...diagnostics, finalResults: verified.length }));
+    const verified = enriched.filter((item) => isAllowedDysonUrl(item.url) && item.content.length > 0);
+    diagnostics.usablePages = verified.length;
+    console.log("DYSON_RESEARCH_SUMMARY", JSON.stringify({ ...diagnostics, finalResults: verified.length }));
     return new Response(JSON.stringify({ results: verified, provider: "Dyson.com.tr only" }), {
       headers: { ...corsHeaders, "Content-Type": "application/json; charset=utf-8" },
     });
