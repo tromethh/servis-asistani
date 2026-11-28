@@ -1435,7 +1435,7 @@ async function runApprovedResearch(ctx){
  const details=ctx.detailsOverride||resolvePartDetails(question,effectiveQuestion,matches||[]);
  const currentText=String(effectiveQuestion||'')+' '+String(question||'');
  const stockIntent=/stok|stokta|mevcut|satışta|satın alınabilir|sepete ekle|haber ver/i.test(currentText);
- if(stockIntent&&!ctx.multiItemChild&&/\b(?:ikisi|ikisinin|ikisini|her\s+ikisi|ikilerinin|üçü|üçünün|üçünü|hepsi|hepsinin|tamamı|tümünün)\b/i.test(currentText)){
+ if(stockIntent&&!ctx.multiItemChild&&/(ikisi|her\s+ikisi|üç|3\s+parça|hepsi|tamamı|tümünün)/i.test(currentText)){
   const prior=[...state.chat].slice(-20).reverse().find(item=>/standart\s+filtre/i.test(String(item?.answer||''))&&/mavi\s+(?:renkli\s+)?hepa\s+filtre/i.test(String(item?.answer||''))&&/hazne/i.test(String(item?.answer||'')));
   const answer=String(prior?.answer||'');
   const standard=answer.match(/standart\s+filtre\s*[:·-]\s*(\d{5,}-\d{2,})/i)?.[1];
@@ -1518,7 +1518,9 @@ async function runApprovedResearch(ctx){
   const body=document.createElement('div');body.className='research-progress research-answer';renderAssistantText(body,answer);card.append(body);
   relevant.slice(0,2).forEach(r=>{try{const a=document.createElement('a');a.className='research-source-link';a.href=r.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=r.title||'Dyson Türkiye ürün sayfası';card.append(a);}catch{}});
   addSuggestedQuestions(bubble,question,answer,model,matches,webContext);
-  state.chat.push({q:question,answer,model,effectiveQuestion,partType:details.type,partCode:details.code});
+  const historyEntry={q:question,answer,model,effectiveQuestion,partType:details.type,partCode:details.code,stockStatus:stockIntent?(relevant.find(r=>['in_stock','out_of_stock','not_listed'].includes(r.stockStatus))?.stockStatus||'unverified'):'',at:new Date().toISOString()};
+  state.chat.push(historyEntry);
+  if(stockIntent){const saved=loadJSON('nova_chat',[]);saved.push(historyEntry);saveJSON('nova_chat',saved.slice(-40));}
   return {results:relevant,answer,webContext};
  }catch(err){
   if(silent)return {results:[],answer:'',webContext:''};
@@ -1552,6 +1554,28 @@ feedback.querySelectorAll('button').forEach(x=>x.classList.toggle('selected',x==
 });
 bubble.append(feedback);
 }
+function resolvePartStockRecap(question){
+ const q=String(question||'').toLocaleLowerCase('tr-TR');
+ if(!/(en başta|ilk başta|başta sorduğum|ilk sorduğum)/i.test(q)||!/(kod|stok)/i.test(q))return '';
+ const entries=[...state.chat].reverse();
+ const source=entries.find(x=>{
+  const a=String(x?.answer||'');
+  return /standart\s+filtre/i.test(a)&&/mavi\s+(?:renkli\s+)?hepa\s+filtre/i.test(a)&&/hazne/i.test(a);
+ });
+ if(!source)return '';
+ const a=String(source.answer||'');
+ const parts=[
+  {name:'Standart filtre',code:a.match(/standart\s+filtre\s*[·:-]\s*(\d{5,}-\d{2,})/i)?.[1]},
+  {name:'Mavi HEPA filtre',code:a.match(/mavi\s+(?:renkli\s+)?hepa\s+filtre\s*[·:-]\s*(\d{5,}-\d{2,})/i)?.[1]},
+  {name:'Toz haznesi',code:a.match(/(?:toz\s+)?hazne(?:si)?\s*[·:-]\s*(\d{5,}-\d{2,})/i)?.[1]}
+ ];
+ if(parts.some(p=>!p.code))return '';
+ return parts.map(p=>{
+  const stock=entries.find(x=>String(x?.partCode||'')===p.code&&x.stockStatus);
+  const status=stock?.stockStatus==='in_stock'?'Stokta Var':stock?.stockStatus==='out_of_stock'?'Stokta Yok':'Stok durumu kayıtlı değil';
+  return '• '+p.name+' · '+p.code+' — '+status;
+ }).join('\n');
+}
 async function sendQuestion(){
  const q=$('question').value.trim(),photo=state.photo;
  if(!q&&!photo){toast('Sorunuzu yazın veya fotoğraf ekleyin.');return;}
@@ -1562,8 +1586,17 @@ async function sendQuestion(){
  const loading=addBubble('assistant','Bilgi Hazinesi ve konuşma bağlamı inceleniyor…');
  try{
   const context=resolveConversation(q||'Ekli fotoğrafı teknik açıdan incele.'),model=context.model;
+  const recap=resolvePartStockRecap(q);
+  if(recap){
+   const answer='İlk sorduğun üç V12 parçası ve kayıtlı stok sonuçları:\n'+recap;
+   setBubbleAnswer(loading,answer);loading.classList.add('knowledge-result');
+   const entry={q,answer,model:'V12',effectiveQuestion:context.effectiveQuestion,partType:'çoklu parça özeti',partCode:'',at:new Date().toISOString()};
+   state.chat.push(entry);const saved=loadJSON('nova_chat',[]);saved.push(entry);saveJSON('nova_chat',saved.slice(-40));
+   attachAnswerFeedback(loading,q,answer,null);
+   return;
+  }
   let matches=searchRecords(context.effectiveQuestion,model);
-  const partCodeIntent=/\\b(?:parça|yedek\\s*parça|başlık|filtre|hazne|batarya|boru|adaptör|rulo)\\s+(?:parça\\s*)?kodu\\b|parça\\s*numarası|kodunu\\b/i.test(q);
+  const partCodeIntent=/\b(?:parça|yedek\s*parça|başlık|filtre|hazne|batarya|boru|adaptör|rulo)\s+(?:parça\s*)?kod\w*\b|parça\s*numarası|kodunu\b/i.test(q);
   if(partCodeIntent)matches=matches.filter(isPartCodeRecord);
   const nonVacuumProduct=/airblade|supersonic|airwrap|purifier|corrale|airstrait/i.test(q+' '+context.effectiveQuestion);
   const needsModel=/filtre|batarya|pil|adaptör|şarj|başlık|boru|hazne|parça|kod|uyumlu|aksesuar/i.test(context.effectiveQuestion);
@@ -1580,7 +1613,7 @@ async function sendQuestion(){
   }
   const photoParts=[];if(photo)photoParts.push(await imageForAI(photo.file));
   const stockQuestion=/stok|stokta|mevcut|satışta|satın alınabilir|sepete ekle|haber ver/i.test(q);
-  const partCodeQuestion=/\b(?:parça|yedek\s*parça|başlık|filtre|hazne|batarya|boru|adaptör|rulo)\s+(?:parça\s*)?kodu\b|parça\s*numarası|kodunu\b/i.test(q);
+  const partCodeQuestion=/\b(?:parça|yedek\s*parça|başlık|filtre|hazne|batarya|boru|adaptör|rulo)\s+(?:parça\s*)?kod\w*\b|parça\s*numarası|kodunu\b/i.test(q);
   const details=resolvePartDetails(q,context.effectiveQuestion,matches);
   const filterComparisonIntent=/standart\s+filtre.*(?:mavi.*hepa|hepa.*mavi)|(?:mavi.*hepa|hepa.*mavi).*standart\s+filtre/i.test(q);
   const filterComparison=filterComparisonIntent?resolveFilterComparison(matches):'';
