@@ -1221,7 +1221,8 @@ function extractDysonModel(text){
 const s=String(text||'').toLocaleUpperCase('tr-TR').replace(/\s+/g,' ');
 const consumer=s.match(/\b(V\s?\d{1,2}|GEN\s?5)\b/i);
 const service=s.match(/\bSV\s?\d{2,3}\b/i);
-const raw=(consumer?.[1]||service?.[0]||'').replace(/\s+/g,'').toUpperCase();
+const product=s.match(/\b(?:WP|HP|PH|BP|TP|AM|DP|HD|HS|AB|ER|RB)\s?\d{2,3}[A-Z]?\b/i);
+const raw=(consumer?.[1]||service?.[0]||product?.[0]||'').replace(/\s+/g,'').toUpperCase();
 if(!raw)return '';
 const aliases={'SV20':['SV20','V12'],'V12':['SV20','V12'],'SV22':['SV22','V15'],'V15':['SV22','V15'],'SV53':['V16','SV53'],'V16':['V16','SV53'],'SV55':['SV55','V8','V8 CYCLONE'],'V8':['SV55','V8','V8 CYCLONE'],'SV58':['SV58','V10'],'V10':['SV58','V10'],'SV23':['SV23','GEN5','GEN 5'],'GEN5':['SV23','GEN5','GEN 5']};
 return aliases[raw]?.[0]||raw;
@@ -1659,10 +1660,6 @@ async function sendQuestion(){
    state.chat.push({q,answer,model:'',effectiveQuestion:context.effectiveQuestion,partType:'',partCode:''});
    const saved=loadJSON('nova_chat',[]);saved.push({q,answer,model:'',effectiveQuestion:context.effectiveQuestion,partType:'',partCode:'',at:new Date().toISOString()});saveJSON('nova_chat',saved.slice(-30));
    return;
-  }
-  if(!model&&interpretation?.needs_clarification&&interpretation?.clarifying_question){
-   setBubbleAnswer(loading,interpretation.clarifying_question);
-   state.chat.push({q,answer:interpretation.clarifying_question,model:'',effectiveQuestion:context.effectiveQuestion});return;
   }
   const stockQuestion=/stok|stokta|mevcut|satışta|satın alınabilir|sepete ekle|haber ver/i.test(q);
   const partCodeQuestion=/\b(?:parça|yedek\s*parça|başlık|filtre|hazne|batarya|boru|adaptör|rulo)\s+(?:parça\s*)?kod\w*\b|parça\s*numarası|kodunu\b/i.test(q);
