@@ -504,14 +504,8 @@ function normalizeCategoryTree(){const fixed={};DEFAULT_CATEGORIES.forEach(n=>{f
 function refreshCategoryOptions(selected){
 normalizeCategoryTree();
 const sel=$('recordCategory');
-const current=selected||sel.value||'Genel';
+const current=categoryNames().includes(selected||sel.value)?(selected||sel.value):'Genel';
 sel.innerHTML=categoryNames().map(x=>`<option value="${escapeHTML(x)}">${escapeHTML(x)}</option>`).join('');
-if(!categoryNames().includes(current)){
-const o=document.createElement('option');
-o.value=current;
-o.textContent=current;
-sel.append(o);
-}
 sel.value=current;
 refreshGroupSuggestions(current);
 }
