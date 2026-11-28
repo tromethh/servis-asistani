@@ -1301,44 +1301,38 @@ function detectPartType(text){
  return '';
 }
 function partTypeTerms(type){
- const map={'ana gövde':['ana gövde','gövde','main body'],'hazne':['hazne','toz haznesi','dust bin','bin'],'filtre':['filtre','filter','hepa'],'batarya':['batarya','pil','battery'],'şarj adaptörü':['şarj','adaptör','charger'],'başlık':['başlık','fırça başlığı','motorhead'],'boru':['boru','wand'],'rulo':['rulo','brush bar'],'kapak':['kapak','lid']};
+ const map={'ana gövde':['ana gövde','main body'],'hazne':['toz haznesi','hazne','dust bin'],'filtre':['filtre','filter','hepa'],'batarya':['batarya','pil','battery'],'şarj adaptörü':['şarj adaptörü','şarj cihazı','charger'],'başlık':['başlık','fırça başlığı','motorhead'],'boru':['uzatma borusu','boru','wand'],'rulo':['fırça rulosu','rulo','brush bar'],'kapak':['kapak','lid']};
  return map[type]||[type];
 }
+function isPartCodeRecord(record){
+ const category=String(record?.category||'').toLocaleLowerCase('tr-TR');
+ const title=String(record?.title||'').toLocaleLowerCase('tr-TR');
+ return category==='parça kodları'||/parça kodları|uyumlu parça kodları|yedek parça kodları/.test(title);
+}
 function resolvePartDetails(question,effectiveQuestion,matches){
- const currentType=detectPartType(question);
- let type=currentType||detectPartType(effectiveQuestion);
- const history=[...state.chat].slice(-12).reverse();
- let historyCode='',historyName='',model=extractDysonModel(question)||extractDysonModel(effectiveQuestion)||'';
- for(const item of history){
-  const itemType=detectPartType(String(item.q||'')+' '+String(item.effectiveQuestion||''));
-  const codes=String(item.answer||'').match(/\b\d{5,}-\d{2,}\b/g)||[];
-  if(!type&&itemType)type=itemType;
-  if(!historyCode&&codes.length&&(!type||!itemType||itemType===type)){
-   historyCode=codes[0];historyName=itemType||type;
-  }
-  if(type&&historyCode)break;
+ const currentText=String(question||'')+' '+String(effectiveQuestion||'');
+ const type=detectPartType(currentText);
+ const model=extractDysonModel(question)||extractDysonModel(effectiveQuestion)||'';
+ const history=[...state.chat].slice(-20).reverse();
+ const normalizeType=value=>detectPartType(String(value||''))||String(value||'').toLocaleLowerCase('tr-TR');
+ const followupStock=/stok|stokta|mevcut|satışta|satın alınabilir|sepete ekle|haber ver/i.test(question);
+ let historyCode='',historyName='';
+ if(followupStock&&type){
+  const prior=history.find(item=>item&&item.partCode&&normalizeType(item.partType)===type&&(!model||!item.model||extractDysonModel(item.model)===model));
+  if(prior){historyCode=String(prior.partCode);historyName=type;}
  }
- const terms=type?partTypeTerms(type).sort((a,b)=>b.length-a.length):[];
- const escapeRegExp=value=>String(value).replace(/[.*+?^$()|[\]\\]/g,'\\$&');
  let recordCode='';
- for(const record of matches||[]){
-  const content=String(record.content||'');
-  for(const term of terms){
-   const t=escapeRegExp(term);
-   const forward=new RegExp('(?:^|[|\\n•])\\s*[-*]?\\s*(?:parça adı\\s*:\\s*)?'+t+'(?:\\s*\\([^)]*\\))?\\s*(?:\\||:|,|–|-)\\s*(?:parça kodu\\s*:\\s*)?(\\d{5,}-\\d{2,})','i');
-   const m=content.match(forward);
-   if(m){recordCode=m[1];break;}
-   const reverse=new RegExp('parça kodu\\s*:\\s*(\\d{5,}-\\d{2,})[^\\n|]{0,100}?(?:parça adı\\s*:\\s*)?'+t,'i');
-   const rev=content.match(reverse);
-   if(rev){recordCode=rev[1];break;}
-   const line=content.split(/\r?\n/).find(row=>row.toLocaleLowerCase('tr-TR').includes(term.toLocaleLowerCase('tr-TR'))&&/\b\d{5,}-\d{2,}\b/.test(row));
-   if(line){recordCode=(line.match(/\b\d{5,}-\d{2,}\b/)||[])[0]||'';if(recordCode)break;}
+ if(!historyCode&&type){
+  for(const record of (matches||[]).filter(isPartCodeRecord)){
+   const content=String(record.content||'');
+   for(const term of partTypeTerms(type).sort((x,y)=>y.length-x.length)){
+    const line=content.split(/\\r?\\n/).find(row=>row.toLocaleLowerCase('tr-TR').includes(term.toLocaleLowerCase('tr-TR'))&&/\\b\\d{5,}-\\d{2,}\\b/.test(row));
+    if(line){recordCode=(line.match(/\\b\\d{5,}-\\d{2,}\\b/)||[])[0]||'';if(recordCode)break;}
+   }
+   if(recordCode)break;
   }
-  if(recordCode)break;
  }
- const code=recordCode||historyCode;
- const name=type||historyName||'yedek parça';
- return {type:name,code,model};
+ return {type:type||historyName||'',code:historyCode||recordCode,model};
 }
 function addSuggestedQuestions(bubble,question,answer,model,matches,webContext=''){
  const holder=document.createElement('div');holder.className='suggested-questions';
@@ -1378,6 +1372,10 @@ async function runApprovedResearch(ctx){
   progress=document.createElement('div');progress.className='research-progress';progress.textContent='Dyson Türkiye kaynakları kontrol ediliyor…';card.append(progress);bubble.append(card);
  }
  try{
+  if(stockIntent&&!details.code){
+   if(!silent){card.replaceChildren();const body=document.createElement('div');body.className='research-progress research-answer';body.textContent='Stok kontrolü yapılmadı: Bu parçaya ait kesin kod doğrulanamadı.';card.append(body);}
+   return {results:[],answer:'Kesin parça kodu bulunamadığı için stok kontrolü yapılmadı.',webContext:''};
+  }
   const url=cfg.supabaseUrl.replace(/\/$/,'')+'/functions/v1/servis-ai-research';
   const response=await fetch(url,{method:'POST',headers:headers({'Content-Type':'application/json'}),body:JSON.stringify({query,model:model||details.model||''})});
   const payload=await response.json().catch(()=>({}));
@@ -1386,7 +1384,12 @@ async function runApprovedResearch(ctx){
   const official=results.filter(r=>{
    try{const u=new URL(r.url);return u.protocol==='https:'&&(u.hostname==='dyson.com.tr'||u.hostname.endsWith('.dyson.com.tr'));}catch{return false;}
   });
-  let relevant=official;
+  const relevanceText=String(effectiveQuestion||question||'').toLocaleLowerCase('tr-TR');
+  const relevanceTokens=[...new Set(relevanceText.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/ı/g,'i').split(/[^a-z0-9]+/).filter(t=>t.length>=4&&!['onceki','konu','takip','sorusu','hakkinda','nedir','nasil','farki','karsilastir','dyson','model','parca','kodu','stokta','misin'].includes(t)))];
+  let relevant=official.filter(r=>{
+   const hay=(String(r.title||'')+' '+String(r.url||'')+' '+String(r.content||'')).toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/ı/g,'i');
+   return relevanceTokens.length>0&&relevanceTokens.some(token=>hay.includes(token));
+  });
   if(details.code){
    relevant=official.filter(r=>{
     const exactUrl=String(r.url||'').includes(details.code);
@@ -1421,7 +1424,7 @@ async function runApprovedResearch(ctx){
   }
   card.replaceChildren();
   const head=document.createElement('div');head.className='research-answer-head';
-  const headText=document.createElement('div');headText.innerHTML='<strong>DYSON TÜRKİYE</strong><small>Resmî internet kaynağından doğrulandı</small>';
+  const headText=document.createElement('div');headText.innerHTML='<strong>DYSON TÜRKİYE</strong><small>Resmî sayfa kontrolü</small>';
   const icon=document.createElement('span');icon.className='research-answer-icon';icon.textContent='↗';head.append(icon,headText);card.append(head);
   const body=document.createElement('div');body.className='research-progress research-answer';renderAssistantText(body,answer);card.append(body);
   relevant.slice(0,2).forEach(r=>{try{const a=document.createElement('a');a.className='research-source-link';a.href=r.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=r.title||'Dyson Türkiye ürün sayfası';card.append(a);}catch{}});
@@ -1470,7 +1473,9 @@ async function sendQuestion(){
  const loading=addBubble('assistant','Bilgi Hazinesi ve konuşma bağlamı inceleniyor…');
  try{
   const context=resolveConversation(q||'Ekli fotoğrafı teknik açıdan incele.'),model=context.model;
-  const matches=searchRecords(context.effectiveQuestion,model);
+  let matches=searchRecords(context.effectiveQuestion,model);
+  const partCodeIntent=/\\b(?:parça|yedek\\s*parça|başlık|filtre|hazne|batarya|boru|adaptör|rulo)\\s+(?:parça\\s*)?kodu\\b|parça\\s*numarası|kodunu\\b/i.test(q);
+  if(partCodeIntent)matches=matches.filter(isPartCodeRecord);
   const needsModel=/filtre|batarya|pil|adaptör|şarj|başlık|boru|hazne|parça|kod|uyumlu|aksesuar/i.test(context.effectiveQuestion);
   if(needsModel&&!model){
    const answer='Doğru parçayı kontrol edebilmem için Dyson modelini belirtir misiniz?';
@@ -1478,9 +1483,17 @@ async function sendQuestion(){
   }
   const photoParts=[];if(photo)photoParts.push(await imageForAI(photo.file));
   const stockQuestion=/stok|stokta|mevcut|satışta|satın alınabilir|sepete ekle|haber ver/i.test(q);
-  const partCodeQuestion=/parça\s*kodu|yedek\s*parça\s*kodu|kodunu|parça numarası/i.test(q);
+  const partCodeQuestion=/\\b(?:parça|yedek\\s*parça|başlık|filtre|hazne|batarya|boru|adaptör|rulo)\\s+(?:parça\\s*)?kodu\\b|parça\\s*numarası|kodunu\\b/i.test(q);
   const details=resolvePartDetails(q,context.effectiveQuestion,matches);
-  const directPartMatch=partCodeQuestion&&!!details.code;
+  if(partCodeQuestion&&!details.code){
+   const partLabel=details.type||'istenen parça';
+   const answer='Bilgi Hazinesi kayıtlarında '+partLabel+' için doğrulanmış bir parça kodu bulunmuyor. Kod tahmin etmiyorum.';
+   setBubbleAnswer(loading,answer);loading.classList.add('knowledge-result');
+   state.chat.push({q,answer,model,effectiveQuestion:context.effectiveQuestion,partType:details.type,partCode:''});
+   const saved=loadJSON('nova_chat',[]);saved.push({q,answer,model,effectiveQuestion:context.effectiveQuestion,partType:details.type,partCode:'',at:new Date().toISOString()});saveJSON('nova_chat',saved.slice(-30));
+   addSuggestedQuestions(loading,q,answer,model,matches);
+   return;
+  }
   const assessment=stockQuestion
    ? {decision:'research',reason:'Anlık stok bilgisi resmî ürün sayfasından kontrol edilmeli.'}
    : directPartMatch
