@@ -1540,6 +1540,7 @@ async function runApprovedResearch(ctx){
     const prompt='Kullanıcının sorusunu yalnızca aşağıdaki resmî Dyson Türkiye sayfalarına dayanarak yanıtla. Bilgi Hazinesi içeriğini kullanma; web yanıtını ayrı tut. Önce doğrudan sonucu ver. Desteklenmeyen kod, stok, uyumluluk veya teknik özellik üretme. Kısa cevap ver; ayrıntı istenmedikçe 1-3 cümle.\nSORU: '+effectiveQuestion+'\nMODEL: '+(model||'Belirtilmedi')+'\nDYSON TÜRKİYE KAYNAKLARI:\n'+webContext;
     answer=await callAI([{text:prompt}],'Yalnızca resmî Dyson Türkiye kaynaklarının açıkça desteklediği teknik bilgileri ver.');
    }else {
+    card.remove();
     const general=await runGeneralResearch({bubble,question,effectiveQuestion,model,matches,photoParts:ctx.photoParts||[]});
     answer=general.answer||'';
     webContext=general.results.map(r=>String(r.content||r.snippet||'')).join('\n');
@@ -1637,6 +1638,7 @@ async function sendQuestion(){
   const photoParts=[];if(photo)photoParts.push(await imageForAI(photo.file));
   const interpretation=await interpretCustomerQuery(context.effectiveQuestion,context.historyText,photoParts);
   model=extractDysonModel(String(interpretation?.device_or_model||''))||model;
+  const researchQuestion=[context.effectiveQuestion,...(interpretation?.search_queries||[])].filter(Boolean).join(' | ');
   let matches=expandedRecordSearch(context.effectiveQuestion,model,interpretation);
   const partCodeIntent=/\b(?:parça|yedek\s*parça|başlık|filtre|hazne|batarya|boru|adaptör|rulo)\s+(?:parça\s*)?kod\w*\b|parça\s*numarası|kodunu\b/i.test(q);
   if(partCodeIntent)matches=matches.filter(isPartCodeRecord);
@@ -1660,17 +1662,9 @@ async function sendQuestion(){
   const filterComparison=filterComparisonIntent?resolveFilterComparison(matches):'';
   const multiPartCodeList=partCodeQuestion?resolveMultiPartCodeList(q,matches):'';
   const contextualFilterCodeList=resolveContextualFilterCodeList(q);
-  if(partCodeQuestion&&!details.code&&!multiPartCodeList){
-   const answer='Bilgi Hazinesi kayıtlarında '+(details.type||'istenen parça')+' için doğrulanmış bir parça kodu bulunmuyor. Kod tahmin etmiyorum.';
-   setBubbleAnswer(loading,answer);loading.classList.add('knowledge-result');
-   state.chat.push({q,answer,model,effectiveQuestion:context.effectiveQuestion,partType:details.type,partCode:''});
-   const saved=loadJSON('nova_chat',[]);saved.push({q,answer,model,effectiveQuestion:context.effectiveQuestion,partType:details.type,partCode:'',at:new Date().toISOString()});saveJSON('nova_chat',saved.slice(-30));
-   addSuggestedQuestions(loading,q,answer,model,matches);
-   return;
-  }
   const directPartMatch=partCodeQuestion&&!!details.code;
-  const assessment=stockQuestion
-   ? {decision:'research',reason:'Anlık stok bilgisi resmî ürün sayfasından kontrol edilmeli.'}
+  const assessment=stockQuestion||partCodeQuestion&&!details.code&&!multiPartCodeList
+   ? {decision:'research',reason:'Parça kodu veya anlık stok bilgisi dış kaynaklardan doğrulanmalı.'}
    : directPartMatch
     ? {decision:'answer',reason:'Bilgi Hazinesi içinde aynı parçaya ait parça kodu bulundu.'}
     : multiPartCodeList
@@ -1690,7 +1684,7 @@ async function sendQuestion(){
     const bankAnswer=await callAI([...photoParts,{text:bankPrompt}],'Yalnızca Bilgi Hazinesi kayıtlarını kullanan teknik asistansın.');
     const bankCard=document.createElement('div');bankCard.className='bubble-content knowledge-result';renderAssistantText(bankCard,bankAnswer);loading.append(bankCard);
    }
-   await runApprovedResearch({bubble:loading,question:q,effectiveQuestion:context.effectiveQuestion,model,matches,photoParts});
+   await runApprovedResearch({bubble:loading,question:q,effectiveQuestion:researchQuestion,model,matches,photoParts});
    if(!loading.querySelector('.research-complete')&&!loading.querySelector('.general-source-card')&&!loading.querySelector('.no-result-card'))showNoResult(loading);
   }else{
    const prompt='MÜŞTERİ İHTİYACI: '+JSON.stringify(interpretation||{})+'\nKULLANICI SORUSU:\n'+context.effectiveQuestion+'\nAKTİF MODEL: '+(model||'Belirtilmedi')+'\nÖNCEKİ KONUŞMA:\n'+(context.historyText||'Yok')+'\nBİLGİ HAZİNESİ KAYITLARI:\n'+recordContext(matches)+'\n\nYANIT STİLİ: Kullanıcının ne istediğini bağlamdan anla. Kod soruyorsa yalnızca doğru parça adı ve kodunu öne çıkar. Stok soruyorsa stok tahmini yapma. İlk cümlede doğrudan cevap ver. Gereksiz giriş yapma. Basit soruya kısa, açıklama veya karşılaştırma isteyen soruya yeterli ayrıntıda yanıt ver. Sadece kayıtların desteklediği bilgiyi aktar.';
