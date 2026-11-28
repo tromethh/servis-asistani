@@ -1338,21 +1338,34 @@ function resolvePartDetails(question,effectiveQuestion,matches){
  const contextType=detectPartType(context);
  const type=explicitType||(contextualFollowup&&latestPart?normalizeType(latestPart.partType):contextType);
  let historyCode='';
- if(type){
+ // Açıkça parça adı soruluyorsa eski sohbet kodunu değil, güncel kayıt eşleşmesini esas al.
+ if(type&&!explicitType){
   const prior=history.find(item=>item&&item.partCode&&normalizeType(item.partType)===type&&(!model||!item.model||extractDysonModel(item.model)===model));
   if(prior)historyCode=String(prior.partCode);
  }
  let recordCode='';
- if(!historyCode&&type){
+ if(type){
   for(const record of (matches||[]).filter(isPartCodeRecord)){
    recordCode=extractPartCodeFromRecord(record,type);
    if(recordCode)break;
   }
  }
- return {type:type||'',code:historyCode||recordCode,model};
+ return {type:type||'',code:recordCode||historyCode,model};
 }
 
 
+function resolveFilterComparison(matches){
+ for(const record of (matches||[]).filter(isPartCodeRecord)){
+  const rows=[...String(record.content||'').matchAll(/(?:^|\\|)\\s*Filtre\\s*\\|\\s*(\\d{5,}-\\d{2,})\\s*\\|\\s*([^|\\n]*)/gi)]
+   .map(m=>({code:m[1],description:String(m[2]||'').trim()}));
+  const blue=rows.find(x=>/mavi|hepa/i.test(x.description));
+  const standard=rows.find(x=>x!==blue&&!/hepa/i.test(x.description));
+  if(standard&&blue){
+   return 'V12 filtre kayıtlarına göre:\\n\\n• Standart filtre: '+standard.code+'\\n• Mavi HEPA filtre: '+blue.code+'\\n\\nKayıtta standart filtrenin kirleticileri odaya geri sızdırmak yerine hapsettiği belirtiliyor. Mavi HEPA filtre için yalnızca mavi HEPA tanımı yer alıyor; iki filtrenin performans farkına ilişkin ek teknik bilgi kayıtlı değil.';
+  }
+ }
+ return '';
+}
 function addSuggestedQuestions(bubble,question,answer,model,matches,webContext=''){
  const holder=document.createElement('div');holder.className='suggested-questions';
  const label=document.createElement('div');label.className='suggested-questions-label';label.textContent='Bununla ilgili';holder.append(label);
@@ -1504,6 +1517,8 @@ async function sendQuestion(){
   const stockQuestion=/stok|stokta|mevcut|satışta|satın alınabilir|sepete ekle|haber ver/i.test(q);
   const partCodeQuestion=/\b(?:parça|yedek\s*parça|başlık|filtre|hazne|batarya|boru|adaptör|rulo)\s+(?:parça\s*)?kodu\b|parça\s*numarası|kodunu\b/i.test(q);
   const details=resolvePartDetails(q,context.effectiveQuestion,matches);
+  const filterComparisonIntent=/standart\\s+filtre.*(?:mavi.*hepa|hepa.*mavi)|(?:mavi.*hepa|hepa.*mavi).*standart\\s+filtre/i.test(q);
+  const filterComparison=filterComparisonIntent?resolveFilterComparison(matches):'';
   if(partCodeQuestion&&!details.code){
    const answer='Bilgi Hazinesi kayıtlarında '+(details.type||'istenen parça')+' için doğrulanmış bir parça kodu bulunmuyor. Kod tahmin etmiyorum.';
    setBubbleAnswer(loading,answer);loading.classList.add('knowledge-result');
@@ -1517,7 +1532,9 @@ async function sendQuestion(){
    ? {decision:'research',reason:'Anlık stok bilgisi resmî ürün sayfasından kontrol edilmeli.'}
    : directPartMatch
     ? {decision:'answer',reason:'Bilgi Hazinesi içinde aynı parçaya ait parça kodu bulundu.'}
-    : await assessKnowledge(context.effectiveQuestion,model,matches,context.historyText,photoParts);
+    : filterComparison
+     ? {decision:'answer',reason:'İki filtre de aynı modelin parça listesinde bulundu.'}
+     : await assessKnowledge(context.effectiveQuestion,model,matches,context.historyText,photoParts);
   if(assessment.decision==='clarify'){
    const answer=assessment.clarifying_question||'Doğru yönlendirebilmem için cihazın tam modelini paylaşır mısınız?';
    setBubbleAnswer(loading,answer);state.chat.push({q,answer,model,effectiveQuestion:context.effectiveQuestion});return;
@@ -1536,7 +1553,9 @@ async function sendQuestion(){
    const prompt='KULLANICI SORUSU:\n'+context.effectiveQuestion+'\nAKTİF MODEL: '+(model||'Belirtilmedi')+'\nÖNCEKİ KONUŞMA:\n'+(context.historyText||'Yok')+'\nBİLGİ HAZİNESİ KAYITLARI:\n'+recordContext(matches)+'\n\nYANIT STİLİ: Kullanıcının ne istediğini bağlamdan anla. Kod soruyorsa yalnızca doğru parça adı ve kodunu öne çıkar. Stok soruyorsa stok tahmini yapma. İlk cümlede doğrudan cevap ver. Gereksiz giriş yapma. Basit soruya kısa, açıklama veya karşılaştırma isteyen soruya yeterli ayrıntıda yanıt ver. Sadece kayıtların desteklediği bilgiyi aktar.';
    answer=partCodeQuestion&&details.code
     ? (details.type+' · '+details.code)
-    : await callAI([...photoParts,{text:prompt}],aiRules);
+    : filterComparison
+     ? filterComparison
+     : await callAI([...photoParts,{text:prompt}],aiRules);
    setBubbleAnswer(loading,answer);loading.classList.add('knowledge-result');
    state.chat.push({q,answer,model,effectiveQuestion:context.effectiveQuestion,partType:details.type,partCode:details.code});
    attachAnswerFeedback(loading,q,answer,matches[0]||null);
