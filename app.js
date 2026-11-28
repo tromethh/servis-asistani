@@ -1234,7 +1234,7 @@ return map[m]||[m];
 function resolveConversation(question){
 const history=state.chat.slice(-8),prior=[...history].reverse().find(x=>x&&(x.q||x.effectiveQuestion));
 const explicitModel=extractDysonModel(question);
-const generalStockInventory=/\b(hangi cihazlar|hangi modeller|tüm cihazlar|tüm modeller|stoklarda olan|stokta olan|stokta bulunan)\b/i.test(question)&&/hazne|filtre|batarya|başlık|boru|yedek parça/i.test(question);
+const generalStockInventory=/\b(hangi cihaz(?:lar|ların)|hangi model(?:ler|lerin)|tüm cihazlar|tüm modeller|stoklarda olan|stokta olan|stokta bulunan)\b/i.test(question)&&/hazne|filtre|batarya|başlık|boru|yedek parça/i.test(question);
 const model=explicitModel||(generalStockInventory?'':(prior?.model||extractDysonModel(prior?.effectiveQuestion||prior?.q||'')));
 const shortFollowup=!generalStockInventory&&question.trim().split(/\s+/).length<=8&&history.length>0&&(
 /^(peki|ya|hangisi|bunun|buna|bu|şu|gen\s?5|için|ondan|aynısı|farkı|nasıl|neden|stok|stokta|stoklarda|mevcut|satılıyor|satışta|var mı|bulunuyor mu|kaç para|ne kadar|nerede|uyar mı|uyumlu mu)\b/i.test(question.trim())||
@@ -1314,7 +1314,7 @@ if(!response.ok)throw new Error(payload.error||payload.message||'İnternet araş
 const results=Array.isArray(payload.results)?payload.results:[];
 const currentText=effectiveQuestion+' '+question;
 const matchText=(matches||[]).map(r=>[r.title,r.content].join(' ')).join(' ');
-const isGeneralInventory=/hangi cihazlar|hangi modeller|tüm cihazlar|tüm modeller|genel yedek parça stok/i.test(currentText);
+const isGeneralInventory=/hangi cihaz(?:lar|ların)|hangi model(?:ler|lerin)|tüm cihazlar|tüm modeller|genel yedek parça stok/i.test(currentText);
 const isComponentStock=/stok|mevcut|satış|bulunuyor/i.test(currentText)&&/hazne|filtre|batarya|başlık|boru|parça|aksesuar/i.test(currentText+' '+matchText);
 const componentLines=(matches||[]).flatMap(r=>String(r.content||'').split(/\r?\n/)).filter(line=>/parça adı\s*:\s*(?:şeffaf toz )?(?:hazne|filtre|batarya|başlık|boru)/i.test(line));
 const partCodes=[...new Set(componentLines.flatMap(line=>line.match(/\b\d{5,}-\d{2,}\b/g)||[]))];
@@ -1341,7 +1341,7 @@ if(isComponentStock&&!relevantResults.length){
  answer='Sorulan yedek parça (parça kodu: '+(partCode||'bilgi bankasındaki kayıt')+') için Dyson Türkiye’nin resmî sayfalarında doğrudan stok veya satış bilgisi doğrulayamadım. Komple cihazın ürün ve destek sayfaları bu yedek parçanın stokta olduğunu kanıtlamaz. Bu nedenle parçanın stok durumunu şu an doğrulanmış olarak paylaşamıyorum.';
 }else{
  const webContext=relevantResults.slice(0,7).map((r,i)=>'[RESMÎ DYSON TÜRKİYE KAYNAĞI '+(i+1)+'] '+r.title+'\nURL: '+r.url+'\nArama özeti: '+r.snippet+'\nSayfa içeriği: '+String(r.content||'').slice(0,4200)).join('\n\n');
- const prompt='Kullanıcının teknik sorusunu yanıtla. İnternet araştırmasına açıkça izin verdi. Önce bilgi bankasını, sonra yalnızca aşağıda verilen resmî Dyson Türkiye kaynaklarını değerlendir. Kaynakların desteklemediği stok, fiyat, parça kodu veya uyumluluk iddiası üretme.\n'+(isComponentStock?'ÇOK ÖNEMLİ: Soru konuşmada belirtilen YEDEK PARÇANIN stok durumuyla ilgilidir. Komple cihazın stokta olması parça stok kanıtı değildir. Yalnızca tam parçaya ait açık stok/satış kanıtını kullan.':'')+'\nKısa ve doğal yanıt ver.\nSORU: '+effectiveQuestion+'\nAKTİF MODEL: '+(model||'Belirtilmedi')+'\nBİLGİ BANKASI:\n'+recordContext(matches)+'\nRESMÎ DYSON TÜRKİYE KAYNAKLARI:\n'+webContext;
+ const prompt='Kullanıcının teknik sorusunu yanıtla. İnternet araştırmasına açıkça izin verdi. Önce bilgi bankasını, sonra yalnızca aşağıda verilen resmî Dyson Türkiye kaynaklarını değerlendir. Kaynakların desteklemediği stok, fiyat, parça kodu veya uyumluluk iddiası üretme.\n'+(isGeneralInventory?'GENEL STOK SORGUSU: Önceki model ve parça bağlamını yok say. Tüm Dyson modellerini değerlendir. Yalnızca belirli yedek parçanın satışta/stokta olduğuna dair açık kanıt bulunan parçaları listele. Komple cihaz ürün sayfalarını ve yalnızca parça kataloğu sayfalarını stok kanıtı sayma. Hiçbir parça için açık kanıt yoksa bunu net söyle.':isComponentStock?'ÇOK ÖNEMLİ: Soru konuşmada belirtilen YEDEK PARÇANIN stok durumuyla ilgilidir. Komple cihazın stokta olması parça stok kanıtı değildir. Tam parçaya ait açık stok/satış kanıtı yoksa stokta olduğunu söyleme.':'')+'\nKısa ve doğal yanıt ver.\nSORU: '+effectiveQuestion+'\nAKTİF MODEL: '+(model||'Belirtilmedi')+'\nBİLGİ BANKASI:\n'+recordContext(matches)+'\nRESMÎ DYSON TÜRKİYE KAYNAKLARI:\n'+webContext;
  answer=await callAI([{text:prompt}],'Sen kaynak karşılaştırması yapan Dyson teknik uzmanısın. Yalnızca verilen resmî Dyson Türkiye kaynaklarının açıkça desteklediği bilgileri aktar. Kaynak uydurma.');
 }
 wrap.classList.add('research-complete');
