@@ -212,11 +212,41 @@ Deno.serve(async (req: Request) => {
       }
     }
 
+    // Arama sağlayıcıları site filtresini yok sayabildiğinden, V16/yedek parça sorularında
+    // Dyson Türkiye'nin doğrulanmış resmi ürün ve yedek parça sayfalarını doğrudan kontrol et.
+    const normalizedQuery = query.toLocaleLowerCase("tr-TR");
+    const isV16Query = /\\bv\\s*16\\b|v16|piston/.test(normalizedQuery);
+    const isPartsQuery = /hazne|şeffaf|yedek parça|yedek parça|parça|aksesuar/.test(normalizedQuery);
+    const officialSeeds: Array<{ title: string; url: string; snippet: string }> = [];
+    if (isPartsQuery) {
+      officialSeeds.push({
+        title: "Dyson Türkiye - Yedek Parça ve Aksesuarlar",
+        url: "https://www.dyson.com.tr/destek/yedek-parca-aksesuar/kablosuz-supurgeler",
+        snippet: "Dyson Türkiye'nin kablosuz süpürgeler için resmi yedek parça ve aksesuar sayfası.",
+      });
+    }
+    if (isV16Query) {
+      officialSeeds.push({
+        title: "Dyson V16 Piston Animal - Ürün destek bilgileri",
+        url: "https://www.dyson.com.tr/products/cord-free/v16-piston-animal/destek-bilgileri",
+        snippet: "Dyson Türkiye'nin V16 Piston Animal için resmi ürün destek ve bakım bilgileri.",
+      });
+      officialSeeds.push({
+        title: "Dyson V16 Piston Animal - Resmi ürün sayfası",
+        url: "https://www.dyson.com.tr/v16-piston-animal-mat-siyah-bakir",
+        snippet: "Dyson Türkiye'nin V16 Piston Animal resmi ürün sayfası.",
+      });
+    }
+    for (const seed of officialSeeds) {
+      if (isAllowedDysonUrl(seed.url) && !results.some((item) => item.url === seed.url)) results.push(seed);
+    }
+
     // Yalnızca dyson.com.tr ve alt alan adları kabul edilir; başka alan adları hiçbir aşamada modele aktarılmaz.
-    const enriched = await Promise.all(results.slice(0, 6).map(async (item) => ({
-      ...item,
-      content: await fetchPageText(item.url),
-    })));
+    const selectedResults = results.filter((item) => isAllowedDysonUrl(item.url)).slice(0, 6);
+    const enriched = await Promise.all(selectedResults.map(async (item) => {
+      diagnostics.fetchedPages++;
+      return { ...item, content: await fetchPageText(item.url) };
+    }));
 
     const verified = enriched.filter((item) => isAllowedDysonUrl(item.url) && item.content.length > 0);
     diagnostics.usablePages = verified.length;
