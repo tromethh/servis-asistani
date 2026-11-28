@@ -473,7 +473,7 @@ outline:1px solid #36ed9d66!important;box-shadow:0 0 0 1px #36ed9d40,0 0 18px #3
 <div class="overlay hidden" id="editOverlay"><div class="modal"><h2>Kaydı düzenle</h2><p>Değişiklikler ortak bilgi bankasına kaydedilir.</p><label class="field"><span>Başlık</span><input id="editTitle"></label><label class="field"><span>Kategori</span><input id="editCategory"></label><label class="field"><span>Alt kategori / grup</span><input id="editGroup"></label><label class="field"><span>İçerik</span><textarea id="editContent" style="width:100%;min-height:140px;padding:12px;border-radius:10px;background:#09121d;color:white;border:1px solid #35495f"></textarea></label><div class="btnrow"><button class="btn" id="saveEdit">Değişiklikleri kaydet</button><button class="btn secondary" id="cancelEdit">Vazgeç</button></div><div class="statusline" id="editStatus"></div></div></div>
 <script src="config.js?v=4"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
-<script src="app.js?v=18" defer></script>
+<script src="app.js?v=19" defer></script>
 </body>
 </html>
 <style>
@@ -1139,4 +1139,31 @@ outline:1px solid #36ed9d66!important;box-shadow:0 0 0 1px #36ed9d40,0 0 18px #3
 .research-sources strong{font-size:10px;color:#86dbe8;margin-bottom:2px}
 .research-sources a{color:#a9d8ff;font-size:10px;text-decoration:underline;overflow-wrap:anywhere}
 @media(max-width:520px){.research-actions{display:grid;grid-template-columns:1fr}.research-actions button{width:100%}}
+
+/* Kaynak türüne göre net neon ayrımı */
+.bubble.assistant.knowledge-result .bubble-content{
+ border:1px solid #35f0a0!important;border-radius:14px!important;
+ background:linear-gradient(145deg,#092b20,#101f1a)!important;
+ box-shadow:0 0 0 1px #35f0a055,0 0 18px #35f0a022!important;
+ padding:14px 16px!important;color:#e6fff3!important;
+}
+.web-source-card{
+ margin:12px 0 4px;padding:14px;border:1px solid #b56cff!important;
+ border-radius:14px;background:linear-gradient(145deg,#241238,#171023)!important;
+ box-shadow:0 0 0 1px #b56cff55,0 0 20px #a34dff30!important;
+ color:#f5eaff;
+}
+.web-source-card .research-answer-head{border-bottom-color:#74469b}
+.web-source-card .research-answer-head strong{color:#f1dcff}
+.web-source-card .research-answer-head small{color:#c3a2df}
+.web-source-card .research-answer-icon{background:#48236b;border-color:#a85cff;color:#f1d7ff}
+.web-source-card .research-answer{color:#f5eaff!important}
+.web-source-card .research-source-link{border-color:#70459b;background:#251638;color:#f0dcff}
+.web-source-card .research-source-link:hover{border-color:#c38aff;background:#35204d}
+.suggested-questions{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0 3px}
+.suggested-questions-label{width:100%;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#91a1b2;margin-bottom:1px}
+.suggestion-chip{border:1px solid #53647b;background:#172334;color:#dbe8f7;border-radius:999px;padding:8px 11px;font:inherit;font-size:11px;cursor:pointer;transition:.18s}
+.suggestion-chip:hover{border-color:#b56cff;box-shadow:0 0 12px #a34dff30}
+.web-source-error{border-color:#b56cff!important}
+
 </style>
