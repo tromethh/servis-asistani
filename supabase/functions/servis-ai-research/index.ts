@@ -215,7 +215,7 @@ Deno.serve(async (req: Request) => {
     // Arama sağlayıcıları site filtresini yok sayabildiğinden, V16/yedek parça sorularında
     // Dyson Türkiye'nin doğrulanmış resmi ürün ve yedek parça sayfalarını doğrudan kontrol et.
     const normalizedQuery = query.toLocaleLowerCase("tr-TR");
-    const isV16Query = /\\bv\\s*16\\b|v16|piston/.test(normalizedQuery);
+    const isV16Query = /\bv\s*16\b|v16|piston/.test(normalizedQuery);
     const isPartsQuery = /hazne|şeffaf|yedek parça|yedek parça|parça|aksesuar/.test(normalizedQuery);
     const officialSeeds: Array<{ title: string; url: string; snippet: string }> = [];
     if (isPartsQuery) {
