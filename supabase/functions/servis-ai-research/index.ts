@@ -32,6 +32,27 @@ function unwrapUrl(raw: string): string {
   }
 }
 
+async function fetchPageText(rawUrl: string): Promise<string> {
+  try {
+    const url = new URL(rawUrl);
+    if (!["http:", "https:"].includes(url.protocol)) return "";
+    const response = await fetch(url.href, {
+      headers: { "User-Agent": "Mozilla/5.0 (compatible; DysonTechnicalAssistant/1.0)", "Accept": "text/html" },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) return "";
+    const type = response.headers.get("content-type") || "";
+    if (!type.includes("text/html")) return "";
+    const html = (await response.text()).slice(0, 700000);
+    const body = html
+      .replace(/<(script|style|nav|footer|header|noscript|svg)[^>]*>[\s\S]*?<\/\1>/gi, " ")
+      .replace(/<br\s*\/?>|<\/p>|<\/li>|<\/h[1-6]>/gi, "\n");
+    return stripHtml(body).slice(0, 5200);
+  } catch {
+    return "";
+  }
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") {
@@ -74,7 +95,13 @@ Deno.serve(async (req: Request) => {
       results.push({ title, url, snippet });
     }
 
-    return new Response(JSON.stringify({ results, provider: "DuckDuckGo HTML" }), {
+    results.sort((a, b) => Number(new URL(b.url).hostname.endsWith("dyson.com")) - Number(new URL(a.url).hostname.endsWith("dyson.com")));
+    const enriched = await Promise.all(results.slice(0, 6).map(async (item) => ({
+      ...item,
+      content: await fetchPageText(item.url),
+    })));
+
+    return new Response(JSON.stringify({ results: enriched, provider: "DuckDuckGo HTML" }), {
       headers: { ...corsHeaders, "Content-Type": "application/json; charset=utf-8" },
     });
   } catch (error) {
