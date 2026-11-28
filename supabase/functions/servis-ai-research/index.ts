@@ -30,41 +30,42 @@ function isAllowedDysonUrl(rawUrl: string): boolean {
 }
 
 function unwrapUrl(raw: string): string {
-  const decoded = decodeHtml(raw);
+  const decoded = decodeHtml(raw).replace(/\\u0026/gi, "&").trim();
+  const candidates: string[] = [decoded];
   try {
     const url = new URL(decoded.startsWith("//") ? "https:" + decoded : decoded);
-
-    // DuckDuckGo yönlendirmesi.
     const ddgTarget = url.searchParams.get("uddg");
     if (ddgTarget) {
-      const candidate = new URL(ddgTarget);
-      return isAllowedDysonUrl(candidate.href) ? candidate.href : "";
+      candidates.push(ddgTarget);
+      try { candidates.push(decodeURIComponent(ddgTarget)); } catch { /* zaten decode edilmiş olabilir */ }
     }
-
-    // Bing sonuçları /ck/a?u=a1<base64url> biçiminde hedef URL taşır.
     const bingTarget = url.searchParams.get("u");
     if (bingTarget) {
-      let candidateText = bingTarget;
-      if (candidateText.startsWith("a1")) {
-        const encoded = candidateText.slice(2).replace(/-/g, "+").replace(/_/g, "/");
+      candidates.push(bingTarget);
+      if (bingTarget.startsWith("a1")) {
+        const encoded = bingTarget.slice(2).replace(/-/g, "+").replace(/_/g, "/");
         const padded = encoded + "=".repeat((4 - encoded.length % 4) % 4);
         try {
-          candidateText = atob(padded);
-        } catch {
-          return "";
-        }
-      }
-      if (candidateText.startsWith("http://") || candidateText.startsWith("https://")) {
-        const candidate = new URL(candidateText);
-        return isAllowedDysonUrl(candidate.href) ? candidate.href : "";
+          const binary = atob(padded);
+          const bytes = Uint8Array.from(binary, (ch) => ch.charCodeAt(0));
+          candidates.push(new TextDecoder().decode(bytes));
+        } catch { /* geçersiz Bing kodu */ }
       }
     }
+  } catch { /* doğrudan URL değilse olası gömülü URL aşağıda incelenir */ }
 
-    // Yalnızca doğrudan Dyson Türkiye bağlantıları kabul edilir.
-    return isAllowedDysonUrl(url.href) ? url.href : "";
-  } catch {
-    return "";
+  // Arama motoru yönlendirmesinin içine gömülmüş doğrudan Dyson URL'sini de bul.
+  const embedded = decoded.match(/https?:\\?\\?%3A%2F%2F(?:www\\.)?dyson\\.com\\.tr[^\\s"'<>]*/i);
+  if (embedded) {
+    try { candidates.push(decodeURIComponent(embedded[0].replace(/\\\\/g, ""))); } catch { candidates.push(embedded[0]); }
   }
+  for (const value of candidates) {
+    try {
+      const candidate = new URL(decodeHtml(value));
+      if (isAllowedDysonUrl(candidate.href)) return candidate.href;
+    } catch { /* sonraki aday */ }
+  }
+  return "";
 }
 
 async function fetchPageText(rawUrl: string): Promise<string> {
@@ -137,10 +138,18 @@ Deno.serve(async (req: Request) => {
       "https://www.bing.com/search?q=" + encodeURIComponent(searchQuery),
     ];
 
-    const diagnostics = { endpoints: [] as Array<Record<string, unknown>>, parsedCandidates: 0, allowedDysonLinks: 0, fetchedPages: 0, usablePages: 0 };
+    const diagnostics = { endpoints: [] as Array<Record<string, unknown>>, candidateHosts: {} as Record<string, number>, candidateSamples: [] as string[], parsedCandidates: 0, allowedDysonLinks: 0, fetchedPages: 0, usablePages: 0 };
     const results: Array<{ title: string; url: string; snippet: string }> = [];
     const addSearchResult = (rawHref: string, rawTitle: string) => {
       diagnostics.parsedCandidates++;
+      const decodedHref = decodeHtml(rawHref);
+      try {
+        const parsed = new URL(decodedHref.startsWith("//") ? "https:" + decodedHref : decodedHref);
+        diagnostics.candidateHosts[parsed.hostname] = (diagnostics.candidateHosts[parsed.hostname] || 0) + 1;
+        if (diagnostics.candidateSamples.length < 12) diagnostics.candidateSamples.push(parsed.hostname + parsed.pathname + " [uddg=" + parsed.searchParams.has("uddg") + ",u=" + parsed.searchParams.has("u") + "]");
+      } catch {
+        if (diagnostics.candidateSamples.length < 12) diagnostics.candidateSamples.push("unparsed:" + decodedHref.slice(0, 100));
+      }
       const url = unwrapUrl(rawHref);
       const title = stripHtml(rawTitle);
       if (!url || !isAllowedDysonUrl(url) || !title) return;
@@ -160,8 +169,10 @@ Deno.serve(async (req: Request) => {
           },
           signal: AbortSignal.timeout(12000),
         });
-        if (!upstream.ok) continue;
+        const contentType = upstream.headers.get("content-type") || "";
         const html = await upstream.text();
+        diagnostics.endpoints.push({ host: new URL(endpoint).hostname, status: upstream.status, contentType, bodyLength: html.length });
+        if (!upstream.ok) continue;
 
         // Bing RSS sonuçları, HTML sayfa sınıflarından bağımsız olarak okunur.
         if (endpoint.includes("format=rss")) {
@@ -195,7 +206,8 @@ Deno.serve(async (req: Request) => {
             if (results.length >= 8) break;
           }
         }
-      } catch {
+      } catch (error) {
+        diagnostics.endpoints.push({ host: new URL(endpoint).hostname, error: error instanceof Error ? error.message : String(error) });
         // İlk arama motoru başarısızsa ikinci motor denenir.
       }
     }
