@@ -1544,7 +1544,7 @@ async function runApprovedResearch(ctx){
     try{
      answer=await callAI([{text:prompt}],'Yalnızca resmî Dyson Türkiye kaynaklarının açıkça desteklediği teknik bilgileri ver.');
     }catch(error){
-     card.remove();
+     if(card)card.remove();
      const general=await runGeneralResearch({bubble,question,effectiveQuestion,model,matches,photoParts:ctx.photoParts||[]});
      answer=general.answer||'';
      webContext=general.results.map(r=>String(r.content||r.snippet||'')).join('\\n');
@@ -1561,7 +1561,7 @@ async function runApprovedResearch(ctx){
      relevant=[];
     }
    }else {
-    card.remove();
+    if(card)card.remove();
     const general=await runGeneralResearch({bubble,question,effectiveQuestion,model,matches,photoParts:ctx.photoParts||[]});
     answer=general.answer||'';
     webContext=general.results.map(r=>String(r.content||r.snippet||'')).join('\n');
