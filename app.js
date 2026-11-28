@@ -1553,7 +1553,7 @@ async function runApprovedResearch(ctx){
     }
     const officialAnswerLower=answer.toLocaleLowerCase('tr-TR');
     if(['bulunamadı','yeterli bilgi yok','doğrulayamıyorum','kaynakta yer almıyor','bilgi bulunmuyor'].some(term=>officialAnswerLower.includes(term))){
-     card.remove();
+     if(card)card.remove();
      const general=await runGeneralResearch({bubble,question,effectiveQuestion,model,matches,photoParts:ctx.photoParts||[]});
      answer=general.answer||'';
      webContext=general.results.map(r=>String(r.content||r.snippet||'')).join('\\n');
