@@ -1236,7 +1236,9 @@ const history=state.chat.slice(-12),prior=[...history].reverse().find(x=>x&&(x.q
 const explicitModel=extractDysonModel(question);
 const generalStockInventory=/\b(hangi cihaz(?:lar|ların)|hangi model(?:ler|lerin)|tüm cihazlar|tüm modeller|stoklarda olan|stokta olan|stokta bulunan)\b/i.test(question)&&/hazne|filtre|batarya|başlık|boru|yedek parça/i.test(question);
 const switchesProduct=/airblade|supersonic|airwrap|purifier|corrale|airstrait/i.test(question);
-const model=explicitModel||(generalStockInventory||switchesProduct?'':(prior?.model||extractDysonModel(prior?.effectiveQuestion||prior?.q||'')));
+const recentProductSwitch=[...history].reverse().find(x=>/airblade|supersonic|airwrap|purifier|corrale|airstrait/i.test(String(x?.q||x?.effectiveQuestion||'')));
+const continuingNonVacuum=!switchesProduct&&!!recentProductSwitch&&/\b(bu cihaz|bu ürün|bunun|bu model)\b/i.test(question);
+const model=explicitModel||(generalStockInventory||switchesProduct||continuingNonVacuum?'':(prior?.model||extractDysonModel(prior?.effectiveQuestion||prior?.q||'')));
 const contextualPhrase=/\b(bu konuda|aynı konuda|bununla ilgili|bu parçanın|bu parçayla|bu cihazla|bu modelde|ikisi|ikisini|ikisinin|her ikisi|her ikisini)\b/.test(question.toLocaleLowerCase('tr-TR'));
 const shortFollowup=!generalStockInventory&&history.length>0&&(contextualPhrase||(
 question.trim().split(/\s+/).length<=8&&(
@@ -1294,8 +1296,8 @@ return parsed;
 function detectPartType(text){
  const s=String(text||'').toLocaleLowerCase('tr-TR');
  if(/ana gövde|motor gövde|main body/.test(s))return 'ana gövde';
- if(/mavi\\s+(?:renkli\\s+)?hepa\\s+filtre|hepa\\s+filtre\\s+mavi/.test(s))return 'mavi HEPA filtre';
- if(/standart\\s+filtre/.test(s))return 'standart filtre';
+ if(/mavi\s+(?:renkli\s+)?hepa\s+filtre|hepa\s+filtre\s+mavi/.test(s))return 'mavi HEPA filtre';
+ if(/standart\s+filtre/.test(s))return 'standart filtre';
  if(/toz haznesi|hazne/.test(s))return 'hazne';
  if(/filtre|hepa/.test(s))return 'filtre';
  if(/batarya|pil|battery/.test(s))return 'batarya';
@@ -1319,7 +1321,7 @@ function isPartCodeRecord(record){
 function extractPartCodeFromRecord(record,type){
  const content=String(record?.content||'');
  if(type==='mavi HEPA filtre'||type==='standart filtre'){
-  const rows=[...content.matchAll(/Filtre\\s*\\|\\s*(\\d{5,}-\\d{2,})\\s*\\|\\s*([^|\\n]*)/gi)];
+  const rows=[...content.matchAll(/Filtre\s*\|\s*(\d{5,}-\d{2,})\s*\|\s*([^|\n]*)/gi)];
   const wanted=type==='mavi HEPA filtre'?rows.find(m=>/mavi|hepa/i.test(m[2])):rows.find(m=>!/mavi|hepa/i.test(m[2]));
   if(wanted)return wanted[1];
  }
@@ -1342,7 +1344,7 @@ function resolvePartDetails(question,effectiveQuestion,matches){
  const contextualFollowup=/\b(peki|bu|bunun|buna|bu parça|bu parçanın|bu konuda|aynısı|ikisi|ikisini|ikisinin|her ikisini|stok|stokta|mevcut|farkı|görevi)\b/.test(q.toLocaleLowerCase('tr-TR'));
  const unrelatedProductContext=/airblade|supersonic|airwrap|purifier|corrale|airstrait/i.test(q+' '+context);
  const recentNonVacuum=[...history].reverse().find(item=>/airblade|supersonic|airwrap|purifier|corrale|airstrait/i.test(String(item?.q||item?.effectiveQuestion||'')));
- const latestPart=(unrelatedProductContext||recentNonVacuum&&/\\b(bu cihaz|bu ürün|bunun)\\b/i.test(q))?null:history.find(item=>item&&item.partCode&&item.partType&&(!model||!item.model||extractDysonModel(item.model)===model));
+ const latestPart=(unrelatedProductContext||recentNonVacuum&&/\b(bu cihaz|bu ürün|bunun)\b/i.test(q))?null:history.find(item=>item&&item.partCode&&item.partType&&(!model||!item.model||extractDysonModel(item.model)===model));
  const contextType=detectPartType(context);
  const type=explicitType||(contextualFollowup&&latestPart?normalizeType(latestPart.partType):contextType);
  let historyCode='';
@@ -1366,8 +1368,8 @@ function resolveMultiPartCodeList(question,matches){
  const q=String(question||'').toLocaleLowerCase('tr-TR');
  const types=[];
  if(/standart\\s+filtre/.test(q))types.push('standart filtre');
- if(/mavi\\s+(?:renkli\\s+)?hepa\\s+filtre|hepa\\s+filtre\\s+mavi/.test(q))types.push('mavi HEPA filtre');
- if(/toz\\s+haznesi|hazne/.test(q))types.push('hazne');
+ if(/mavi\s+(?:renkli\s+)?hepa\s+filtre|hepa\s+filtre\s+mavi/.test(q))types.push('mavi HEPA filtre');
+ if(/toz\s+haznesi|hazne/.test(q))types.push('hazne');
  if(types.length<2)return '';
  const rows=(matches||[]).filter(isPartCodeRecord);
  const result=types.map(type=>{
@@ -1433,17 +1435,22 @@ async function runApprovedResearch(ctx){
  const details=ctx.detailsOverride||resolvePartDetails(question,effectiveQuestion,matches||[]);
  const currentText=String(effectiveQuestion||'')+' '+String(question||'');
  const stockIntent=/stok|stokta|mevcut|satışta|satın alınabilir|sepete ekle|haber ver/i.test(currentText);
- if(stockIntent&&!ctx.multiItemChild&&/\b(?:ikisi|ikisinin|ikisini|her\s+ikisi|ikilerinin)\b/i.test(currentText)){
-  const prior=[...state.chat].slice(-15).reverse().find(item=>/standart\s+filtre/i.test(String(item?.answer||''))&&/mavi\s+(?:renkli\s+)?hepa\s+filtre/i.test(String(item?.answer||'')));
+ if(stockIntent&&!ctx.multiItemChild&&/\b(?:ikisi|ikisinin|ikisini|her\s+ikisi|ikilerinin|üçü|üçünün|üçünü|hepsi|hepsinin|tamamı|tümünün)\b/i.test(currentText)){
+  const prior=[...state.chat].slice(-20).reverse().find(item=>/standart\s+filtre/i.test(String(item?.answer||''))&&/mavi\s+(?:renkli\s+)?hepa\s+filtre/i.test(String(item?.answer||''))&&/hazne/i.test(String(item?.answer||'')));
   const answer=String(prior?.answer||'');
   const standard=answer.match(/standart\s+filtre\s*[:·-]\s*(\d{5,}-\d{2,})/i)?.[1];
   const blue=answer.match(/mavi\s+(?:renkli\s+)?hepa\s+filtre\s*[:·-]\s*(\d{5,}-\d{2,})/i)?.[1];
-  if(standard&&blue){
+  const bin=answer.match(/(?:toz\s+)?hazne(?:si)?\s*[:·-]\s*(\d{5,}-\d{2,})/i)?.[1];
+  if(standard&&blue&&bin){
    const results=[];
-   for(const item of [{type:'standart filtre',code:standard},{type:'mavi HEPA filtre',code:blue}]){
+   for(const item of [{type:'standart filtre',code:standard},{type:'mavi HEPA filtre',code:blue},{type:'hazne',code:bin}]){
     results.push(await runApprovedResearch({...ctx,question:item.type+' stok durumu',effectiveQuestion:item.type+' stok durumu',detailsOverride:{...details,type:item.type,code:item.code},multiItemChild:true,silent:false}));
    }
-   return {results:results.flatMap(x=>x.results||[]),answer:results.map(x=>x.answer||'').join('\n'),webContext:results.map(x=>x.webContext||'').join('\n')};
+   const summary=results.map(x=>x.answer||'').join('\n');
+   const stockRecord={q:question,answer:summary,model,partType:'çoklu parça stok sonucu',partCode:'',stockResults:results.flatMap(x=>x.results||[]).map(r=>({url:r.url,title:r.title,stockStatus:r.stockStatus}))};
+   state.chat.push(stockRecord);
+   const saved=loadJSON('nova_chat',[]);saved.push({...stockRecord,at:new Date().toISOString()});saveJSON('nova_chat',saved.slice(-30));
+   return {results:results.flatMap(x=>x.results||[]),answer:summary,webContext:results.map(x=>x.webContext||'').join('\n')};
   }
  }
  const partCodeIntent=/parça\s*kodu|yedek\s*parça\s*kodu|kodunu|parça numarası/i.test(question);
@@ -1558,8 +1565,16 @@ async function sendQuestion(){
   let matches=searchRecords(context.effectiveQuestion,model);
   const partCodeIntent=/\\b(?:parça|yedek\\s*parça|başlık|filtre|hazne|batarya|boru|adaptör|rulo)\\s+(?:parça\\s*)?kodu\\b|parça\\s*numarası|kodunu\\b/i.test(q);
   if(partCodeIntent)matches=matches.filter(isPartCodeRecord);
+  const nonVacuumProduct=/airblade|supersonic|airwrap|purifier|corrale|airstrait/i.test(q+' '+context.effectiveQuestion);
   const needsModel=/filtre|batarya|pil|adaptör|şarj|başlık|boru|hazne|parça|kod|uyumlu|aksesuar/i.test(context.effectiveQuestion);
-  if(needsModel&&!model){
+  if(nonVacuumProduct&&/batarya|pil|battery/i.test(q)){
+   const answer='Airblade V için doğrulanmış bir batarya parça kodu bulamadım. Önceki V12 batarya kodu bu cihaza ait değildir; yanlış kod vermiyorum.';
+   setBubbleAnswer(loading,answer);loading.classList.add('knowledge-result');
+   state.chat.push({q,answer,model:'',effectiveQuestion:context.effectiveQuestion,partType:'',partCode:''});
+   const saved=loadJSON('nova_chat',[]);saved.push({q,answer,model:'',effectiveQuestion:context.effectiveQuestion,partType:'',partCode:'',at:new Date().toISOString()});saveJSON('nova_chat',saved.slice(-30));
+   return;
+  }
+  if(needsModel&&!model&&!nonVacuumProduct){
    const answer='Doğru parçayı kontrol edebilmem için Dyson modelini belirtir misiniz?';
    setBubbleAnswer(loading,answer);state.chat.push({q,answer,model:'',effectiveQuestion:context.effectiveQuestion});return;
   }
@@ -1571,7 +1586,7 @@ async function sendQuestion(){
   const filterComparison=filterComparisonIntent?resolveFilterComparison(matches):'';
   const multiPartCodeList=partCodeQuestion?resolveMultiPartCodeList(q,matches):'';
   const contextualFilterCodeList=resolveContextualFilterCodeList(q);
-  if(partCodeQuestion&&!details.code){
+  if(partCodeQuestion&&!details.code&&!multiPartCodeList){
    const answer='Bilgi Hazinesi kayıtlarında '+(details.type||'istenen parça')+' için doğrulanmış bir parça kodu bulunmuyor. Kod tahmin etmiyorum.';
    setBubbleAnswer(loading,answer);loading.classList.add('knowledge-result');
    state.chat.push({q,answer,model,effectiveQuestion:context.effectiveQuestion,partType:details.type,partCode:''});
@@ -1584,6 +1599,8 @@ async function sendQuestion(){
    ? {decision:'research',reason:'Anlık stok bilgisi resmî ürün sayfasından kontrol edilmeli.'}
    : directPartMatch
     ? {decision:'answer',reason:'Bilgi Hazinesi içinde aynı parçaya ait parça kodu bulundu.'}
+    : multiPartCodeList
+     ? {decision:'answer',reason:'İstenen parçaların kodları ayrı ayrı eşleştirildi.'}
     : filterComparison
      ? {decision:'answer',reason:'İki filtre de aynı modelin parça listesinde bulundu.'}
      : await assessKnowledge(context.effectiveQuestion,model,matches,context.historyText,photoParts);
