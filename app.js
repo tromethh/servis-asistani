@@ -1344,10 +1344,10 @@ progress.textContent='Resmî sayfalar kontrol edildi; parça ile doğrudan ilgil
 let answer='';
 if(isComponentStock){
  const status=relevantResults[0]?.stockStatus;
- if(status==='in_stock')answer='965272-01 kodlu hazne Dyson Türkiye sitesinde “Sepete ekle” seçeneğiyle listeleniyor. Bu, sayfada stokta/satın alınabilir olarak göründüğünü gösterir.';
- else if(status==='out_of_stock')answer='965272-01 kodlu hazne Dyson Türkiye sitesinde “Haber ver” seçeneğiyle görünüyor. Yani şu anda stokta değil.';
- else if(status==='not_listed')answer='965272-01 kodlu parça için Dyson Türkiye’de ürün sayfası bulunamadı. Bu, stokta olmadığı anlamına gelmez; parça sitede listelenmiyor olabilir.';
- else answer='965272-01 kodlu parça için Dyson Türkiye sayfasından net bir stok düğmesi doğrulanamadı. Bu nedenle stokta veya stokta değil şeklinde kesin bilgi veremiyorum.';
+ if(status==='in_stock')answer=partCode+' kodlu hazne Dyson Türkiye sitesinde “Sepete ekle” seçeneğiyle listeleniyor. Bu, sayfada stokta/satın alınabilir olarak göründüğünü gösterir.';
+ else if(status==='out_of_stock')answer=partCode+' kodlu hazne Dyson Türkiye sitesinde “Haber ver” seçeneğiyle görünüyor. Yani şu anda stokta değil.';
+ else if(status==='not_listed')answer=partCode+' kodlu parça için Dyson Türkiye’de ürün sayfası bulunamadı. Bu, stokta olmadığı anlamına gelmez; parça sitede listelenmiyor olabilir.';
+ else answer=partCode+' kodlu parça için Dyson Türkiye sayfasından net bir stok düğmesi doğrulanamadı. Bu nedenle stokta veya stokta değil şeklinde kesin bilgi veremiyorum.';
 }else{
  const webContext=relevantResults.slice(0,7).map((r,i)=>'[RESMÎ DYSON TÜRKİYE KAYNAĞI '+(i+1)+'] '+r.title+'\nURL: '+r.url+'\nArama özeti: '+r.snippet+'\nSayfa içeriği: '+String(r.content||'').slice(0,4200)).join('\n\n');
  const prompt='Kullanıcının teknik sorusunu yanıtla. İnternet araştırmasına açıkça izin verdi. Önce bilgi bankasını, sonra yalnızca aşağıda verilen resmî Dyson Türkiye kaynaklarını değerlendir. Kaynakların desteklemediği stok, fiyat, parça kodu veya uyumluluk iddiası üretme.\n'+(isGeneralInventory?'GENEL STOK SORGUSU: Önceki model ve parça bağlamını yok say. Tüm Dyson modellerini değerlendir. Yalnızca belirli yedek parçanın satışta/stokta olduğuna dair açık kanıt bulunan parçaları listele. Komple cihaz ürün sayfalarını ve yalnızca parça kataloğu sayfalarını stok kanıtı sayma. Hiçbir parça için açık kanıt yoksa bunu net söyle.':isComponentStock?'ÇOK ÖNEMLİ: Soru konuşmada belirtilen YEDEK PARÇANIN stok durumuyla ilgilidir. Komple cihazın stokta olması parça stok kanıtı değildir. Tam parçaya ait açık stok/satış kanıtı yoksa stokta olduğunu söyleme.':'')+'\nKısa ve doğal yanıt ver.\nSORU: '+effectiveQuestion+'\nAKTİF MODEL: '+(model||'Belirtilmedi')+'\nBİLGİ BANKASI:\n'+recordContext(matches)+'\nRESMÎ DYSON TÜRKİYE KAYNAKLARI:\n'+webContext;
