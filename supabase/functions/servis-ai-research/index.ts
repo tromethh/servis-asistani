@@ -33,8 +33,9 @@ function unwrapUrl(raw: string): string {
   const decoded = decodeHtml(raw);
   try {
     const url = new URL(decoded.startsWith("//") ? "https:" + decoded : decoded);
+    // URLSearchParams.get() zaten percent-encoding'i çözer; ikinci kez decode etmek URL'yi bozabilir.
     const redirect = url.searchParams.get("uddg");
-    const candidate = redirect ? decodeURIComponent(redirect) : url.href;
+    const candidate = redirect || url.href;
     const finalUrl = new URL(candidate);
     return isAllowedDysonUrl(finalUrl.href) ? finalUrl.href : "";
   } catch {
@@ -116,15 +117,19 @@ Deno.serve(async (req: Request) => {
 
     const html = await upstream.text();
     const results: Array<{ title: string; url: string; snippet: string }> = [];
-    const anchors = html.matchAll(/<a[^>]*class="[^"]*result__a[^"]*"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi);
+    // DuckDuckGo HTML yapısında href ve class sırası değişebildiğinden
+    // tüm bağlantıları tarayıp result__a sınıfını ayrıca kontrol et.
+    const anchors = html.matchAll(/<a\\b([^>]*)>([\\s\\S]*?)<\\/a>/gi);
     for (const anchor of anchors) {
       if (results.length >= 8) break;
-      const url = unwrapUrl(anchor[1]);
+      const attributes = anchor[1] || "";
+      const classMatch = attributes.match(/\\bclass=["']([^"']*)["']/i);
+      if (!classMatch || !classMatch[1].split(/\\s+/).includes("result__a")) continue;
+      const hrefMatch = attributes.match(/\\bhref=["']([^"']+)["']/i);
+      if (!hrefMatch) continue;
+      const url = unwrapUrl(hrefMatch[1]);
       if (!url || !isAllowedDysonUrl(url)) continue;
       const title = stripHtml(anchor[2]);
-      const nearby = html.slice(anchor.index || 0, (anchor.index || 0) + 5000);
-      const snippetMatch = nearby.match(/<(?:a|div)[^>]*class="[^"]*result__snippet[^"]*"[^>]*>([\s\S]*?)<\/(?:a|div)>/i);
-      const snippet = snippetMatch ? stripHtml(snippetMatch[1]) : "";
       if (!title || results.some((item) => item.url === url)) continue;
       results.push({ title, url, snippet: "" });
     }
