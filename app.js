@@ -1354,6 +1354,20 @@ function resolvePartDetails(question,effectiveQuestion,matches){
 }
 
 
+function resolveContextualFilterCodeList(question){
+ const q=String(question||'').toLocaleLowerCase('tr-TR');
+ const genericFilterCode=/\bfiltre\b/.test(q)&&/\b(?:parça\s*kodu|kodu|kodunu|kod\s*nedir)\b/.test(q)&&!/(standart|mavi|hepa)/.test(q);
+ if(!genericFilterCode)return '';
+ const prior=[...state.chat].slice(-10).reverse().find(item=>{
+  const answer=String(item?.answer||'');
+  return /standart\s+filtre/i.test(answer)&&/mavi\s+(?:renkli\s+)?hepa\s+filtre/i.test(answer);
+ });
+ if(!prior)return '';
+ const answer=String(prior.answer||'');
+ const standard=answer.match(/standart\s+filtre\s*[:·-]\s*(\d{5,}-\d{2,})/i)?.[1];
+ const blue=answer.match(/mavi\s+(?:renkli\s+)?hepa\s+filtre\s*[:·-]\s*(\d{5,}-\d{2,})/i)?.[1];
+ return standard&&blue?'Standart filtre · '+standard+'\nMavi HEPA filtre · '+blue:'';
+}
 function resolveFilterComparison(matches){
  for(const record of (matches||[]).filter(isPartCodeRecord)){
   const rows=[...String(record.content||'').matchAll(/Filtre\s*\|\s*(\d{5,}-\d{2,})\s*\|\s*([^|\n]*)/gi)]
@@ -1519,6 +1533,7 @@ async function sendQuestion(){
   const details=resolvePartDetails(q,context.effectiveQuestion,matches);
   const filterComparisonIntent=/standart\s+filtre.*(?:mavi.*hepa|hepa.*mavi)|(?:mavi.*hepa|hepa.*mavi).*standart\s+filtre/i.test(q);
   const filterComparison=filterComparisonIntent?resolveFilterComparison(matches):'';
+  const contextualFilterCodeList=resolveContextualFilterCodeList(q);
   if(partCodeQuestion&&!details.code){
    const answer='Bilgi Hazinesi kayıtlarında '+(details.type||'istenen parça')+' için doğrulanmış bir parça kodu bulunmuyor. Kod tahmin etmiyorum.';
    setBubbleAnswer(loading,answer);loading.classList.add('knowledge-result');
@@ -1551,18 +1566,20 @@ async function sendQuestion(){
    if(!loading.querySelector('.research-complete'))setBubbleAnswer(loading,'Resmî kaynak araştırması tamamlanamadı.');
   }else{
    const prompt='KULLANICI SORUSU:\n'+context.effectiveQuestion+'\nAKTİF MODEL: '+(model||'Belirtilmedi')+'\nÖNCEKİ KONUŞMA:\n'+(context.historyText||'Yok')+'\nBİLGİ HAZİNESİ KAYITLARI:\n'+recordContext(matches)+'\n\nYANIT STİLİ: Kullanıcının ne istediğini bağlamdan anla. Kod soruyorsa yalnızca doğru parça adı ve kodunu öne çıkar. Stok soruyorsa stok tahmini yapma. İlk cümlede doğrudan cevap ver. Gereksiz giriş yapma. Basit soruya kısa, açıklama veya karşılaştırma isteyen soruya yeterli ayrıntıda yanıt ver. Sadece kayıtların desteklediği bilgiyi aktar.';
-   answer=partCodeQuestion&&details.code
-    ? (details.type+' · '+details.code)
-    : filterComparison
+   answer=contextualFilterCodeList
+    ? contextualFilterCodeList
+    : partCodeQuestion&&details.code
+     ? (details.type+' · '+details.code)
+     : filterComparison
      ? filterComparison
      : await callAI([...photoParts,{text:prompt}],aiRules);
    setBubbleAnswer(loading,answer);loading.classList.add('knowledge-result');
-   state.chat.push({q,answer,model,effectiveQuestion:context.effectiveQuestion,partType:details.type,partCode:details.code});
+   state.chat.push({q,answer,model,effectiveQuestion:context.effectiveQuestion,partType:details.type,partCode:contextualFilterCodeList?'':details.code});
    attachAnswerFeedback(loading,q,answer,matches[0]||null);
    if(matches[0]){
     const relatedBtn=document.createElement('button');relatedBtn.type='button';relatedBtn.className='related-record-link';relatedBtn.textContent='İlgili kaydı görüntüle · '+matches[0].title;relatedBtn.dataset.relatedRecord=matches[0].id;loading.append(relatedBtn);
    }
-   if(partCodeQuestion&&details.code){
+   if(partCodeQuestion&&details.code&&!contextualFilterCodeList){
     runApprovedResearch({bubble:loading,question:q,effectiveQuestion:context.effectiveQuestion,model,matches,silent:true});
    }else addSuggestedQuestions(loading,q,answer,model,matches);
   }
