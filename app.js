@@ -1167,26 +1167,38 @@ requestAnimationFrame(()=>{box.scrollTop=box.scrollHeight;});
 });
 }
 
+function renderAssistantText(target,value){
+target.replaceChildren();
+const lines=String(value||'').replace(/\r\n?/g,'\n').split('\n');
+const inline=(parent,line)=>{
+const pattern=/\*\*([^*]+)\*\*|\*([^*]+)\*|`([^`]+)`/g;
+let last=0,match;
+while((match=pattern.exec(line))){
+if(match.index>last)parent.append(document.createTextNode(line.slice(last,match.index)));
+const node=document.createElement(match[1]?'strong':match[2]?'em':'code');
+node.textContent=match[1]||match[2]||match[3];parent.append(node);last=pattern.lastIndex;
+}
+if(last<line.length)parent.append(document.createTextNode(line.slice(last)));
+};
+lines.forEach((line,index)=>{if(index)target.append(document.createElement('br'));inline(target,line);});
+}
+function setBubbleAnswer(bubble,value){
+let content=bubble.querySelector('.bubble-content');
+if(!content){content=document.createElement('div');content.className='bubble-content';bubble.append(content);}
+renderAssistantText(content,value);
+}
 function addBubble(role,text,photoData=null){
 const el=document.createElement('div');
 el.className='bubble '+(role==='user'?'user':'assistant');
-const who=document.createElement('span');
-who.className='who';
+const who=document.createElement('span');who.className='who';
 who.textContent=role==='user'?'SİZ / TEKNİK DESTEK':'DYSON / TEKNİK ASİSTAN';
-el.append(who,document.createTextNode(text));
-
-if(photoData){
-const img=document.createElement('img');
-img.src=photoData;
-img.alt='Eklenen teknik fotoğraf';
-el.append(img);
+el.append(who);
+const content=document.createElement('div');content.className='bubble-content';
+if(role==='assistant')renderAssistantText(content,text);else content.textContent=text;
+el.append(content);
+if(photoData){const img=document.createElement('img');img.src=photoData;img.alt='Eklenen teknik fotoğraf';el.append(img);}
+$('messages').append(el);scrollChatToBottom('auto');return el;
 }
-
-$('messages').append(el);
-scrollChatToBottom('auto');
-return el;
-}
-
 $('questionCamera').addEventListener('change',()=>{if($('questionCamera').files.length){const dt=new DataTransfer();dt.items.add($('questionCamera').files[0]);$('questionPhoto').files=dt.files;$('questionPhoto').dispatchEvent(new Event('change'));$('questionCamera').value='';}});
 $('questionPhoto').addEventListener('change',async()=>{
 const f=$('questionPhoto').files[0];
@@ -1219,11 +1231,17 @@ const map={'SV20':['SV20','V12'],'V12':['SV20','V12'],'SV22':['SV22','V15'],'V15
 return map[m]||[m];
 }
 function resolveConversation(question){
-const history=state.chat.slice(-8),prior=history[history.length-1];
-const model=extractDysonModel(question)||(prior?.model||'');
-const shortFollowup=question.trim().split(/\s+/).length<=7&&history.length>0&&(/^(peki|ya|hangisi|bunun|buna|bu|şu|v\d|sv\d|gen\s?5|için|ondan|aynısı|farkı|nasıl|neden)\b/i.test(question.trim())||/\b(için sordum|için|peki|hangisi|bunun|buna)\b/i.test(question));
-const previousQuestion=prior?.effectiveQuestion||prior?.q||'';
-const effectiveQuestion=shortFollowup&&previousQuestion?previousQuestion+' '+question+(model?' [AKTİF MODEL: '+model+']':''):(question+(model?' [AKTİF MODEL: '+model+']':''));
+const history=state.chat.slice(-8),prior=[...history].reverse().find(x=>x&&(x.q||x.effectiveQuestion));
+const explicitModel=extractDysonModel(question);
+const model=explicitModel||(prior?.model||'');
+const shortFollowup=question.trim().split(/\s+/).length<=8&&history.length>0&&(
+/^(peki|ya|hangisi|bunun|buna|bu|şu|v\s?\d|sv\s?\d|gen\s?5|için|ondan|aynısı|farkı|nasıl|neden|stok|stokta|stoklarda|mevcut|satılıyor|satışta|var mı|bulunuyor mu|kaç para|ne kadar|nerede|uyar mı|uyumlu mu)\b/i.test(question.trim())||
+/\b(stok|stokta|stoklarda|mevcut|satılıyor|satışta|var mı|bulunuyor mu|kaç para|ne kadar|nerede|uyar mı|uyumlu mu|peki|hangisi|bunun|buna)\b/i.test(question)
+);
+const previousQuestion=String(prior?.effectiveQuestion||prior?.q||'').replace(/\s*\[AKTİF MODEL:[^\]]+\]/gi,'').trim();
+const effectiveQuestion=shortFollowup&&previousQuestion
+? 'ÖNCEKİ KONU: '+previousQuestion+'\nTAKİP SORUSU: '+question+(model?'\nAKTİF MODEL: '+model:'')
+: question+(model?' [AKTİF MODEL: '+model+']':'');
 const historyText=history.map((item,i)=>'ÖNCEKİ MESAJ '+(i+1)+'\nKULLANICI: '+String(item.q||'').slice(0,700)+'\nASİSTAN: '+String(item.answer||'').slice(0,900)).join('\n\n');
 return {model,effectiveQuestion,historyText};
 }
@@ -1237,9 +1255,20 @@ const expanded=[...new Set(terms.flatMap(t=>[t,...(synonyms[t]||[]).map(clean)])
 return state.records.map(r=>{
 const title=clean(r.title),hay=clean([r.title,r.category,r.group,r.content].join(' '));let score=0;
 for(const t of expanded){if(title.includes(t))score+=t.length>5?9:5;else if(hay.includes(t))score+=t.length>5?4:2;}
-if(model){const hasModel=aliases.some(a=>hay.includes(clean(a)));score+=hasModel?35:-40;}
+let hasModel=true;
+if(model){
+const normalizedAliases=aliases.map(a=>clean(a).toLocaleUpperCase('tr-TR'));
+const titleModel=extractDysonModel(r.title||'');
+const upperHay=hay.toLocaleUpperCase('tr-TR');
+const containsModel=normalizedAliases.some(alias=>{
+const escaped=alias.replace(/[.*+?^$\{}()|[\]\\]/g,'\\$&');
+return new RegExp('(^|[^A-Z0-9])'+escaped+'($|[^A-Z0-9])').test(upperHay);
+});
+hasModel=(!titleModel||titleModel===model)&&containsModel;
+score+=hasModel?35:-100;
+}
 if(/\b(parça kodu|parça listesi|yedek parça)\b/.test(clean(question))&&/parça|kod|part/.test(hay))score+=5;
-return {r,score,hasModel:!model||aliases.some(a=>hay.includes(clean(a)))};
+return {r,score,hasModel};
 }).filter(x=>x.score>0&&x.hasModel).sort((a,b)=>b.score-a.score).slice(0,12).map(x=>x.r);
 }
 function recordContext(matches){
@@ -1288,7 +1317,7 @@ wrap.querySelector('.research-actions')?.remove();
 const answerHead=document.createElement('div');answerHead.className='research-answer-head';
 answerHead.innerHTML='<span class="research-answer-icon">✓</span><span><strong>ARAŞTIRMA TAMAMLANDI</strong><small>Dyson Türkiye kaynakları incelendi</small></span>';
 progress.className='research-progress research-answer';
-progress.textContent=answer;
+renderAssistantText(progress,answer);
 wrap.insertBefore(answerHead,progress);
 const sourceList=document.createElement('div');sourceList.className='research-sources';
 const sourceHeading=document.createElement('div');sourceHeading.className='research-sources-heading';
@@ -1340,7 +1369,7 @@ const matches=searchRecords(context.effectiveQuestion,model);
 const needsModel=/filtre|batarya|pil|adaptör|şarj|başlık|boru|hazne|parça|kod|uyumlu|aksesuar/i.test(context.effectiveQuestion);
 if(needsModel&&!model){
 const answer='Doğru parçayı veya uyumluluğu kontrol edebilmem için hangi Dyson modelini kullandığınızı öğrenebilir miyim? Örneğin V8, V10, V12 veya SV22.';
-loading.lastChild.textContent=answer;state.chat.push({q,answer,model:'',effectiveQuestion:context.effectiveQuestion});return;
+setBubbleAnswer(loading,answer);state.chat.push({q,answer,model:'',effectiveQuestion:context.effectiveQuestion});return;
 }
 const photoParts=[];if(photo)photoParts.push(await imageForAI(photo.file));
 const assessment=await assessKnowledge(context.effectiveQuestion,model,matches,context.historyText,photoParts);
@@ -1349,7 +1378,7 @@ const answer=assessment.clarifying_question||'Doğru yönlendirebilmem için cih
 loading.lastChild.textContent=answer;state.chat.push({q,answer,model,effectiveQuestion:context.effectiveQuestion});return;
 }
 if(assessment.decision==='research'){
-loading.lastChild.textContent='Bilgi hazinesindeki kayıtları inceledim ancak bu soruyu güvenilir biçimde yanıtlayacak yeterli bilgi bulamadım.';
+setBubbleAnswer(loading,'Bilgi hazinesindeki kayıtları inceledim ancak bu soruyu güvenilir biçimde yanıtlayacak yeterli bilgi bulamadım.');
 addResearchChoice(loading,q,context.effectiveQuestion,model,matches);
 state.chat.push({q,answer:loading.lastChild.textContent,model,effectiveQuestion:context.effectiveQuestion});
 }else{
@@ -1359,7 +1388,7 @@ loading.lastChild.textContent=answer;state.chat.push({q,answer,model,effectiveQu
 const related=matches[0]||null;if(related){const relatedBtn=document.createElement('button');relatedBtn.type='button';relatedBtn.className='related-record-link';relatedBtn.textContent='İlgili kaydı görüntüle · '+related.title;relatedBtn.dataset.relatedRecord=related.id;loading.append(relatedBtn);}
 }
 const history=loadJSON('nova_chat',[]);history.push({q,answer:loading.textContent,at:new Date().toISOString()});saveJSON('nova_chat',history.slice(-30));
-}catch(e){loading.lastChild.textContent='Yanıt oluşturulamadı: '+e.message+'\n\nBağlantı ve sunucu ayarları kontrol edilmeli. Kayıtlı ilgili bilgi sayısı: '+searchRecords(q).length+'.';}
+}catch(e){setBubbleAnswer(loading,'Yanıt oluşturulamadı: '+e.message+'\n\nBağlantı ve sunucu ayarları kontrol edilmeli. Kayıtlı ilgili bilgi sayısı: '+searchRecords(q).length+'.');}
 finally{send.disabled=false;scrollChatToBottom('smooth');}
 }
 $('sendQuestion').addEventListener('click',sendQuestion);
