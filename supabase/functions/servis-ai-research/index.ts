@@ -61,16 +61,14 @@ Deno.serve(async (req: Request) => {
 
     const html = await upstream.text();
     const results: Array<{ title: string; url: string; snippet: string }> = [];
-    const blocks = html.match(/<div[^>]*class="[^"]*result[^"]*"[^>]*>[\s\S]*?(?=<div[^>]*class="[^"]*result[^"]*"|$)/gi) || [];
-
-    for (const block of blocks) {
+    const anchors = html.matchAll(/<a[^>]*class="[^"]*result__a[^"]*"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi);
+    for (const anchor of anchors) {
       if (results.length >= 8) break;
-      const anchor = block.match(/<a[^>]*class="[^"]*result__a[^"]*"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i);
-      if (!anchor) continue;
       const url = unwrapUrl(anchor[1]);
       if (!url) continue;
       const title = stripHtml(anchor[2]);
-      const snippetMatch = block.match(/<(?:a|div)[^>]*class="[^"]*result__snippet[^"]*"[^>]*>([\s\S]*?)<\/(?:a|div)>/i);
+      const nearby = html.slice(anchor.index || 0, (anchor.index || 0) + 5000);
+      const snippetMatch = nearby.match(/<(?:a|div)[^>]*class="[^"]*result__snippet[^"]*"[^>]*>([\s\S]*?)<\/(?:a|div)>/i);
       const snippet = snippetMatch ? stripHtml(snippetMatch[1]) : "";
       if (!title || results.some((item) => item.url === url)) continue;
       results.push({ title, url, snippet });
