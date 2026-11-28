@@ -1330,7 +1330,7 @@ const relevantResults=isComponentStock?officialResults.filter(r=>{
  const exactCode=partCodes.some(code=>sourceText.includes(code.toLocaleLowerCase('tr-TR')));
  const identity=[r.title,r.url].join(' ').toLocaleLowerCase('tr-TR');
  const partNamedInPage=/hazne|toz haznesi|filter|filtre|battery|batarya|dustbin|bin assembly/i.test(identity);
- const completeDevicePage=/kablosuz süpürge|cord-free|vacuum cleaner|piston animal|v\\d+ detect/i.test(identity);
+ const completeDevicePage=/kablosuz süpürge|cord-free|vacuum cleaner|piston animal|v\d+ detect/i.test(identity);
  const hasStockEvidence=/(stokta|stok durumu|stok bilgisi|satışta|satın al|sepete ekle|in stock|available now)/i.test(sourceText);
  const explicitlyPartStock=partNamedInPage&&!completeDevicePage&&hasStockEvidence;
  return isGeneralInventory?(exactCode&&hasStockEvidence)||explicitlyPartStock:(exactCode&&hasStockEvidence)||explicitlyPartStock;
