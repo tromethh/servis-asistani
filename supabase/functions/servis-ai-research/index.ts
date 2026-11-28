@@ -136,21 +136,21 @@ Deno.serve(async (req: Request) => {
         const html = await upstream.text();
 
         // DuckDuckGo sonuç bağlantıları.
-        const anchors = html.matchAll(/<a\\b([^>]*)>([\\s\\S]*?)<\\/a>/gi);
+        const anchors = html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi);
         for (const anchor of anchors) {
           const attributes = anchor[1] || "";
-          const classMatch = attributes.match(/\\bclass=["']([^"']*)["']/i);
-          if (!classMatch || !classMatch[1].split(/\\s+/).includes("result__a")) continue;
-          const hrefMatch = attributes.match(/\\bhref=["']([^"']+)["']/i);
+          const classMatch = attributes.match(/\bclass=["']([^"']*)["']/i);
+          if (!classMatch || !classMatch[1].split(/\s+/).includes("result__a")) continue;
+          const hrefMatch = attributes.match(/\bhref=["']([^"']+)["']/i);
           if (hrefMatch) addSearchResult(hrefMatch[1], anchor[2]);
           if (results.length >= 8) break;
         }
 
         // Bing sonuçları: Dyson alan adına giden başlık bağlantıları.
         if (results.length < 8) {
-          const headings = html.matchAll(/<h2\\b[^>]*>\\s*<a\\b([^>]*)>([\\s\\S]*?)<\\/a>\\s*<\\/h2>/gi);
+          const headings = html.matchAll(/<h2\b[^>]*>\s*<a\b([^>]*)>([\s\S]*?)<\/a>\s*<\/h2>/gi);
           for (const heading of headings) {
-            const hrefMatch = (heading[1] || "").match(/\\bhref=["']([^"']+)["']/i);
+            const hrefMatch = (heading[1] || "").match(/\bhref=["']([^"']+)["']/i);
             if (hrefMatch) addSearchResult(hrefMatch[1], heading[2]);
             if (results.length >= 8) break;
           }
