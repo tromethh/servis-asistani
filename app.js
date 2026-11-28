@@ -1410,17 +1410,17 @@ async function runApprovedResearch(ctx){
  const details=ctx.detailsOverride||resolvePartDetails(question,effectiveQuestion,matches||[]);
  const currentText=String(effectiveQuestion||'')+' '+String(question||'');
  const stockIntent=/stok|stokta|mevcut|satışta|satın alınabilir|sepete ekle|haber ver/i.test(currentText);
- if(stockIntent&&!ctx.multiItemChild&&/\\b(?:ikisi|ikisinin|ikisini|her\\s+ikisi|ikilerinin)\\b/i.test(currentText)){
-  const prior=[...state.chat].slice(-15).reverse().find(item=>/standart\\s+filtre/i.test(String(item?.answer||''))&&/mavi\\s+(?:renkli\\s+)?hepa\\s+filtre/i.test(String(item?.answer||'')));
+ if(stockIntent&&!ctx.multiItemChild&&/\b(?:ikisi|ikisinin|ikisini|her\s+ikisi|ikilerinin)\b/i.test(currentText)){
+  const prior=[...state.chat].slice(-15).reverse().find(item=>/standart\s+filtre/i.test(String(item?.answer||''))&&/mavi\s+(?:renkli\s+)?hepa\s+filtre/i.test(String(item?.answer||'')));
   const answer=String(prior?.answer||'');
-  const standard=answer.match(/standart\\s+filtre\\s*[:·-]\\s*(\\d{5,}-\\d{2,})/i)?.[1];
-  const blue=answer.match(/mavi\\s+(?:renkli\\s+)?hepa\\s+filtre\\s*[:·-]\\s*(\\d{5,}-\\d{2,})/i)?.[1];
+  const standard=answer.match(/standart\s+filtre\s*[:·-]\s*(\d{5,}-\d{2,})/i)?.[1];
+  const blue=answer.match(/mavi\s+(?:renkli\s+)?hepa\s+filtre\s*[:·-]\s*(\d{5,}-\d{2,})/i)?.[1];
   if(standard&&blue){
    const results=[];
    for(const item of [{type:'standart filtre',code:standard},{type:'mavi HEPA filtre',code:blue}]){
     results.push(await runApprovedResearch({...ctx,question:item.type+' stok durumu',effectiveQuestion:item.type+' stok durumu',detailsOverride:{...details,type:item.type,code:item.code},multiItemChild:true,silent:false}));
    }
-   return {results:results.flatMap(x=>x.results||[]),answer:results.map(x=>x.answer||'').join('\\n'),webContext:results.map(x=>x.webContext||'').join('\\n')};
+   return {results:results.flatMap(x=>x.results||[]),answer:results.map(x=>x.answer||'').join('\n'),webContext:results.map(x=>x.webContext||'').join('\n')};
   }
  }
  const partCodeIntent=/parça\s*kodu|yedek\s*parça\s*kodu|kodunu|parça numarası/i.test(question);
