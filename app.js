@@ -1517,7 +1517,7 @@ async function sendQuestion(){
   const stockQuestion=/stok|stokta|mevcut|satışta|satın alınabilir|sepete ekle|haber ver/i.test(q);
   const partCodeQuestion=/\b(?:parça|yedek\s*parça|başlık|filtre|hazne|batarya|boru|adaptör|rulo)\s+(?:parça\s*)?kodu\b|parça\s*numarası|kodunu\b/i.test(q);
   const details=resolvePartDetails(q,context.effectiveQuestion,matches);
-  const filterComparisonIntent=/standart\s+filtre.*(?:mavi.*hepa|hepa.*mavi)|(?:mavi.*hepa|hepa.*mavi).*standart\\s+filtre/i.test(q);
+  const filterComparisonIntent=/standart\s+filtre.*(?:mavi.*hepa|hepa.*mavi)|(?:mavi.*hepa|hepa.*mavi).*standart\s+filtre/i.test(q);
   const filterComparison=filterComparisonIntent?resolveFilterComparison(matches):'';
   if(partCodeQuestion&&!details.code){
    const answer='Bilgi Hazinesi kayıtlarında '+(details.type||'istenen parça')+' için doğrulanmış bir parça kodu bulunmuyor. Kod tahmin etmiyorum.';
