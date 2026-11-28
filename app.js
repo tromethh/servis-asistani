@@ -139,17 +139,7 @@ throw new Error('Supabase geçersiz bir yanıt döndürdü.');
 }
 }
 
-function normalize(r){
-return {
-id:String(r.id||''),
-category:String(r.category||'Genel'),
-group:String(r.group||'Geneli'),
-title:String(r.title||'Başlıksız kayıt'),
-content:String(r.content||''),
-updated_at:r.updated_at||r.updatedAt||r.uploadedAt||new Date().toISOString(),
-deleted_at:r.deleted_at||null
-};
-}
+function normalize(r){const title=String(r.title||'Başlıksız kayıt'),content=String(r.content||'');const a=normalizeAssignment(String(r.category||'Genel'),String(r.group||'Geneli'),title,content);return {id:String(r.id||''),category:a.category,group:a.group,title,content,updated_at:r.updated_at||r.updatedAt||r.uploadedAt||new Date().toISOString(),deleted_at:r.deleted_at||null};}
 
 function persistRecords(){saveJSON('nova_records_cache',state.records);}
 
@@ -328,7 +318,7 @@ if(q){
  return;
 }
 if(root){
- const cats=[...new Set([...Object.keys(state.categoryTree||{}),...all.map(r=>r.category).filter(Boolean)])].filter(c=>c!=='AktifMola');
+ const cats=categoryNames();
  const items=cats.map(name=>({name,count:all.filter(r=>r.category===name).length,key:'cat:'+name})).sort((a,b)=>Number(state.favorites.includes(b.key))-Number(state.favorites.includes(a.key))||a.name.localeCompare(b.name,'tr'));
  $('recordList').innerHTML=(items.length?items.map(x=>`<div class="library-category ${state.favorites.includes(x.key)?'is-favorite':''}" style="--fav:${libColor(x.name)}"><button class="lib-heart ${state.favorites.includes(x.key)?'active':''}" data-lib-fav="${escapeHTML(x.key)}">${state.favorites.includes(x.key)?'♥':'♡'}</button><button class="library-category" data-lib-cat="${escapeHTML(x.name)}"><span class="lib-ico">${libIcon(x.name)}</span><span class="lib-main"><b>${escapeHTML(x.name)}</b><small>${x.count} kayıt · Alt kategorileri aç</small></span><span>›</span></button></div>`).join(''):'<div class="empty">Henüz kategori yok.</div>')+`<button class="trash-entry" type="button" data-recent-open><span>🕘</span><span><b>Son Yüklenenler</b><small>En son eklenen 20 bilgi</small></span><strong>›</strong></button><button class="trash-entry" type="button" data-trash-open><span>🗑️</span><span><b>Son Silinenler</b><small>${state.trash.length} kayıt · 7 gün içinde geri yükleyebilirsin</small></span><strong>›</strong></button>`;
  return;
@@ -506,11 +496,13 @@ if(!m)return null;
 try{return JSON.parse(m[0]);}catch{return null;}
 }
 
-function categoryNames(){
-return [...new Set([...DEFAULT_CATEGORIES,...Object.keys(state.categoryTree||{}),...state.records.map(r=>r.category).filter(Boolean)])].filter(x=>x!=='Sorulan Sorular');
-}
+function categoryNames(){return [...DEFAULT_CATEGORIES];}
+function canonicalCategory(value,context=''){const hay=(String(value||'')+' '+String(context||'')).toLocaleLowerCase('tr-TR');if(DEFAULT_CATEGORIES.includes(value))return value;if(/kişisel bakım|airwrap|supersonic|corrale|airstrait|saç şekillendir|saç kurut/.test(hay))return 'Kişisel Bakım';if(/temizlik|yıkama|filtre temiz|tıkan|koku gider|hazne temiz/.test(hay))return 'Temizlik';if(/kurulum|montaj|ilk kullanım|setup|installation/.test(hay))return 'Kurulum';if(/bakım|servis aralığı|periyodik|kontrol listesi/.test(hay))return 'Bakım';if(/parça|aksesuar|yedek|stok kod|sku|ürün kod|parça kod|başlık|batarya|adaptör|filtre/.test(hay))return 'Parça Kodları';if(/arıza|hata|error|arıza kod|çözüm|sorun gider|fault/.test(hay))return 'Arıza';if(/garanti|iade|return|rtb|order aç|mail|e-?posta|süreç|prosedür|format|demo advice|müşteri|teslimat|ülke voltaj/.test(hay))return 'Süreçler';return 'Genel';}
+function normalizeAssignment(category,group,title='',content=''){const original=String(category||'').trim(),subgroup=String(group||'').trim(),canonical=canonicalCategory(original,[title,content,subgroup].join(' ')),generic=!subgroup||subgroup==='Geneli'||subgroup==='Genel';return {category:canonical,group:generic&&original&&!DEFAULT_CATEGORIES.includes(original)&&original!=='Sorulan Sorular'?original:(subgroup||'Geneli')};}
+function normalizeCategoryTree(){const fixed={};DEFAULT_CATEGORIES.forEach(n=>{fixed[n]=Array.isArray(state.categoryTree?.[n])?[...state.categoryTree[n]]:[];});for(const old of Object.keys(state.categoryTree||{})){if(DEFAULT_CATEGORIES.includes(old)||old==='AktifMola')continue;const target=canonicalCategory(old);if(!fixed[target].includes(old))fixed[target].push(old);for(const child of (Array.isArray(state.categoryTree[old])?state.categoryTree[old]:[]))if(!fixed[target].includes(child))fixed[target].push(child);}state.categoryTree=fixed;saveJSON('nova_article_categories',fixed);}
 
 function refreshCategoryOptions(selected){
+normalizeCategoryTree();
 const sel=$('recordCategory');
 const current=selected||sel.value||'Genel';
 sel.innerHTML=categoryNames().map(x=>`<option value="${escapeHTML(x)}">${escapeHTML(x)}</option>`).join('');
@@ -535,7 +527,7 @@ sel.innerHTML='<option value="">Alt kategori seç</option>'+items.map(x=>`<optio
 if(items.includes(current))sel.value=current;
 }
 
-function addCategory(){
+function addCategory(){toast('Ana kategoriler sabittir; yapay zekâ yalnızca mevcut kategorilerden seçim yapar.');return;
 const name=(prompt('Yeni kategori adını yazın:')||'').trim();
 if(!name)return;
 if(categoryNames().some(x=>x.toLocaleLowerCase('tr-TR')===name.toLocaleLowerCase('tr-TR'))){
@@ -550,7 +542,7 @@ refreshReviewCategory(name);
 toast('Yeni kategori eklendi.');
 }
 
-function addSubcategory(){
+function addSubcategory(){toast('Alt kategoriler yapay zekâ tarafından mevcut kayıt yapısına göre belirlenir.');return;
 const category=$('recordCategory').value;
 const path=(prompt('Alt kategori adını yazın.\nDaha derin seviye için “Üst / Alt / Alt başlık” biçimini kullanın:')||'').trim().replace(/^\/+|\/+$/g,'');
 if(!path)return;
@@ -830,15 +822,16 @@ async function analyzeBatchFiles(){
     raw=await callAI([{text:prompt}],'Teknik servis dokümanlarını yapılandırılmış kayda dönüştür. Geçerli JSON döndür.');
    }else if(f.type.startsWith('image/')){
     const part=await imageForAI(f);
-    const prompt='Bu TEK fotoğrafı bağımsız olarak incele ve ayrı bir teknik bilgi kaydı oluştur. Başka fotoğraflarla birleştirme. Görseldeki metinleri, tabloları, hata kodlarını, model/parça numaralarını ve adımları mümkün olduğunca eksiksiz çıkar. Okunamayan yerleri belirt, bilgi uydurma. Yalnızca şu JSON yapısını döndür: {"title":"kısa ve açıklayıcı başlık","category":"uygun kategori","group":"uygun alt kategori veya Geneli","content":"düzenli ve eksiksiz teknik bilgi"}.';
+    const prompt='Bu TEK fotoğrafı bağımsız olarak incele ve ayrı bir teknik bilgi kaydı oluştur. Başka fotoğraflarla birleştirme. Görseldeki metinleri, tabloları, hata kodlarını, model/parça numaralarını ve adımları mümkün olduğunca eksiksiz çıkar. Okunamayan yerleri belirt, bilgi uydurma. Kategori yalnızca şu sabit listeden seçilebilir: Genel, Arıza, Kurulum, Bakım, Parça Kodları, Süreçler, Temizlik, Kişisel Bakım. Yeni kategori oluşturma. Alt kategori için mevcut/uygun grup adını kullan; emin değilsen Geneli yaz. Yalnızca şu JSON yapısını döndür: {"title":"kısa ve açıklayıcı başlık","category":"sabit listedeki tek kategori","group":"alt kategori veya Geneli","content":"düzenli ve eksiksiz teknik bilgi"}.';
     raw=await callAI([part,{text:prompt}],'Sen teknik servis fotoğraflarını tek tek analiz eden asistansın. Her görsel için yalnızca o görselin bilgisini çıkar. Geçerli JSON döndür.');
    }else throw new Error(f.name+' desteklenmeyen dosya türünde.');
    const parsed=parseJSON(raw)||{};
-   state.batchDrafts.push({
+    const assignment=normalizeAssignment(parsed.category||'Genel',parsed.group||'Geneli',parsed.title||f.name,parsed.content||raw);
+    state.batchDrafts.push({
     fileName:f.name,
     title:String(parsed.title||f.name.replace(/\.[^.]+$/,'')),
-    category:String(parsed.category||'Genel'),
-    group:String(parsed.group||'Geneli'),
+    category:assignment.category,
+     group:assignment.group,
     content:String(parsed.content||raw),
     include:true
    });
@@ -860,7 +853,8 @@ async function saveBatchRecords(){
  try{
   for(const d of selected){
    if(!d.title.trim()||!d.content.trim())throw new Error(d.fileName+' için başlık ve içerik boş bırakılamaz.');
-   const rec={id:'nova_'+Date.now()+'_'+Math.random().toString(36).slice(2,9),category:d.category.trim()||'Genel',group:d.group.trim()||'Geneli',title:d.title.trim(),content:d.content.trim(),updated_at:new Date().toISOString()};
+   const assignment=normalizeAssignment(d.category,d.group,d.title,d.content);
+    const rec={id:'nova_'+Date.now()+'_'+Math.random().toString(36).slice(2,9),category:assignment.category,group:assignment.group,title:d.title.trim(),content:d.content.trim(),updated_at:new Date().toISOString()};
    await saveCloudRecord(rec);
    state.records.unshift(normalize(rec));d.saved=true;saved++;
   }
@@ -930,7 +924,7 @@ setUploadProgress(true,'Fotoğraflar birlikte analiz ediliyor',imageParts.length
 const prompt='Aşağıda aynı teknik kayıt için yüklenmiş birden fazla fotoğraf var. Fotoğrafları ayrı ayrı değil, tek bir dokümanın/sürecin parçaları olarak birlikte değerlendir. Dosya sırasını koru: '+imageNames.map((n,i)=>(i+1)+'. '+n).join('; ')+'.\n\n'+
 'Görsellerdeki metinleri, tabloları, işaretleri, cihaz/parça görsellerini ve ilişkilerini birlikte incele. Soru-cevapları, hata kodlarını, model/parça numaralarını ve görsel işaretleri mümkün olduğunca eksiksiz çıkar. Tekrarlanan bilgileri birleştir; çelişen veya okunamayan kısımları belirt. Görselde olmayan bilgi uydurma.\n'+
 'Kullanıcının eklediği açıklama: '+(content||'Yok')+'.\nPDF metinleri ve diğer kaynaklar: '+(extracted.join('\n\n')||'Yok')+'.\n\n'+
-'Yanıtı yalnızca şu JSON yapısında ver: {"title":"kısa başlık","category":"uygun kategori","group":"uygun alt kategori veya Geneli","content":"düzenli, başlıklı ve eksiksiz teknik bilgi"}.';
+'Kategori yalnızca şu sabit listeden seçilebilir: Genel, Arıza, Kurulum, Bakım, Parça Kodları, Süreçler, Temizlik, Kişisel Bakım. Yeni kategori oluşturma. Alt kategori için mevcut/uygun grup adını kullan; emin değilsen Geneli yaz. Yanıtı yalnızca şu JSON yapısında ver: {"title":"kısa başlık","category":"sabit listedeki tek kategori","group":"alt kategori veya Geneli","content":"düzenli, başlıklı ve eksiksiz teknik bilgi"}.';
 const raw=await callAI([...imageParts,{text:prompt}],'Sen teknik servis dokümanlarını birden fazla görseli birlikte değerlendirerek analiz eden asistansın. Sadece kaynakta bulunan bilgiyi çıkar; tahminleri gerçek gibi sunma. Geçerli JSON döndür.');
 const parsed=parseJSON(raw);
 if(parsed){
@@ -970,13 +964,7 @@ function refreshReviewCategory(selected){
 const sel=$('reviewCategory');
 const names=categoryNames();
 sel.innerHTML=names.map(x=>`<option value="${escapeHTML(x)}">${escapeHTML(x)}</option>`).join('');
-if(!names.includes(selected)){
-const o=document.createElement('option');
-o.value=selected;
-o.textContent=selected;
-sel.append(o);
-}
-sel.value=selected||'Genel';
+sel.value=names.includes(selected)?selected:'Genel';
 }
 
 $('reviewCategory').addEventListener('change',()=>{
