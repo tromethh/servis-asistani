@@ -1316,9 +1316,8 @@ const currentText=effectiveQuestion+' '+question;
 const matchText=(matches||[]).map(r=>[r.title,r.content].join(' ')).join(' ');
 const isGeneralInventory=/hangi cihazlar|hangi modeller|tüm cihazlar|tüm modeller|genel yedek parça stok/i.test(currentText);
 const isComponentStock=/stok|mevcut|satış|bulunuyor/i.test(currentText)&&/hazne|filtre|batarya|başlık|boru|parça|aksesuar/i.test(currentText+' '+matchText);
-const componentMatch=(matches||[]).find(r=>/parça adı\s*:\s*(?:şeffaf toz )?(?:hazne|filtre|batarya|başlık|boru)/i.test(r.content||''));
-const codeText=[componentMatch?.content||'',...((matches||[]).map(r=>r.content||''))].join(' ');
-const partCodes=[...new Set(codeText.match(/\b\d{5,}-\d{2,}\b/g)||[])];
+const componentLines=(matches||[]).flatMap(r=>String(r.content||'').split(/\r?\n/)).filter(line=>/parça adı\s*:\s*(?:şeffaf toz )?(?:hazne|filtre|batarya|başlık|boru)/i.test(line));
+const partCodes=[...new Set(componentLines.flatMap(line=>line.match(/\b\d{5,}-\d{2,}\b/g)||[]))];
 const partCode=partCodes.join(', ')||'';
 const officialResults=results.filter(r=>{
  try{
@@ -1329,10 +1328,12 @@ const officialResults=results.filter(r=>{
 const relevantResults=isComponentStock?officialResults.filter(r=>{
  const sourceText=[r.title,r.snippet,r.content,r.url].join(' ').toLocaleLowerCase('tr-TR');
  const exactCode=partCodes.some(code=>sourceText.includes(code.toLocaleLowerCase('tr-TR')));
- const namesPart=/hazne|toz haznesi|dustbin/i.test(sourceText);
+ const identity=[r.title,r.url].join(' ').toLocaleLowerCase('tr-TR');
+ const partNamedInPage=/hazne|toz haznesi|filter|filtre|battery|batarya|dustbin|bin assembly/i.test(identity);
+ const completeDevicePage=/kablosuz süpürge|cord-free|vacuum cleaner|piston animal|v\\d+ detect/i.test(identity);
  const hasStockEvidence=/(stokta|stok durumu|stok bilgisi|satışta|satın al|sepete ekle|in stock|available now)/i.test(sourceText);
- const explicitlyPartStock=namesPart&&hasStockEvidence;
- return isGeneralInventory?explicitlyPartStock:(exactCode&&hasStockEvidence)||explicitlyPartStock;
+ const explicitlyPartStock=partNamedInPage&&!completeDevicePage&&hasStockEvidence;
+ return isGeneralInventory?(exactCode&&hasStockEvidence)||explicitlyPartStock:(exactCode&&hasStockEvidence)||explicitlyPartStock;
 }):officialResults;
 progress.textContent='Resmî sayfalar kontrol edildi; parça ile doğrudan ilgili kanıtlar ayrıştırılıyor…';
 let answer='';
