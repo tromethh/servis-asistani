@@ -1237,7 +1237,7 @@ const explicitModel=extractDysonModel(question);
 const generalStockInventory=/\b(hangi cihaz(?:lar|ların)|hangi model(?:ler|lerin)|tüm cihazlar|tüm modeller|stoklarda olan|stokta olan|stokta bulunan)\b/i.test(question)&&/hazne|filtre|batarya|başlık|boru|yedek parça/i.test(question);
 const switchesProduct=/airblade|supersonic|airwrap|purifier|corrale|airstrait/i.test(question);
 const model=explicitModel||(generalStockInventory||switchesProduct?'':(prior?.model||extractDysonModel(prior?.effectiveQuestion||prior?.q||'')));
-const contextualPhrase=/\b(bu konuda|aynı konuda|bununla ilgili|bu parçanın|bu parçayla|bu cihazla|bu modelde|ikisi|ikisinin|her ikisi)\b/i.test(question);
+const contextualPhrase=/\b(bu konuda|aynı konuda|bununla ilgili|bu parçanın|bu parçayla|bu cihazla|bu modelde|ikisi|ikisini|ikisinin|her ikisi|her ikisini)\b/i.test(question);
 const shortFollowup=!generalStockInventory&&history.length>0&&(contextualPhrase||(
 question.trim().split(/\s+/).length<=8&&(
 /^(peki|ya|hangisi|bunun|buna|bu|şu|gen\s?5|için|ondan|aynısı|farkı|nasıl|neden|stok|stokta|stoklarda|mevcut|satılıyor|satışta|var mı|bulunuyor mu|kaç para|ne kadar|nerede|uyar mı|uyumlu mu)\b/i.test(question.trim())||
@@ -1332,7 +1332,7 @@ function resolvePartDetails(question,effectiveQuestion,matches){
  const history=[...state.chat].slice(-30).reverse();
  const normalizeType=value=>detectPartType(String(value||''))||String(value||'').toLocaleLowerCase('tr-TR');
  const explicitType=detectPartType(q);
- const contextualFollowup=/\b(peki|bu|bunun|buna|bu parça|bu parçanın|bu konuda|aynısı|ikisi|ikisinin|stok|stokta|mevcut|farkı|görevi)\b/i.test(q);
+ const contextualFollowup=/\b(peki|bu|bunun|buna|bu parça|bu parçanın|bu konuda|aynısı|ikisi|ikisini|ikisinin|her ikisini|stok|stokta|mevcut|farkı|görevi)\b/i.test(q);
  const unrelatedProductContext=/airblade|supersonic|airwrap|purifier|corrale|airstrait/i.test(q+' '+context);
  const latestPart=unrelatedProductContext?null:history.find(item=>item&&item.partCode&&item.partType&&(!model||!item.model||extractDysonModel(item.model)===model));
  const contextType=detectPartType(context);
