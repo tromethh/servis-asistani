@@ -1171,7 +1171,7 @@ function renderAssistantText(target,value){
 target.replaceChildren();
 const lines=String(value||'').replace(/\r\n?/g,'\n').split('\n');
 const inline=(parent,line)=>{
-const pattern=/\*\*([^*]+)\*\*|\*([^*]+)\*|`([^`]+)`/g;
+const pattern=/\\?\*\*([^*]+)\\?\*\*|\\?\*([^*]+)\\?\*|`([^`]+)`/g;
 let last=0,match;
 while((match=pattern.exec(line))){
 if(match.index>last)parent.append(document.createTextNode(line.slice(last,match.index)));
