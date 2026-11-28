@@ -447,7 +447,7 @@ outline:1px solid #36ed9d66!important;box-shadow:0 0 0 1px #36ed9d40,0 0 18px #3
 <div class="overlay hidden" id="editOverlay"><div class="modal"><h2>Kaydı düzenle</h2><p>Değişiklikler ortak bilgi bankasına kaydedilir.</p><label class="field"><span>Başlık</span><input id="editTitle"></label><label class="field"><span>Kategori</span><input id="editCategory"></label><label class="field"><span>Alt kategori / grup</span><input id="editGroup"></label><label class="field"><span>İçerik</span><textarea id="editContent" style="width:100%;min-height:140px;padding:12px;border-radius:10px;background:#09121d;color:white;border:1px solid #35495f"></textarea></label><div class="btnrow"><button class="btn" id="saveEdit">Değişiklikleri kaydet</button><button class="btn secondary" id="cancelEdit">Vazgeç</button></div><div class="statusline" id="editStatus"></div></div></div>
 <script src="config.js?v=4"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
-<script src="app.js?v=8" defer></script>
+<script src="app.js?v=9" defer></script>
 </body>
 </html>
 <style>
@@ -1097,4 +1097,20 @@ outline:1px solid #36ed9d66!important;box-shadow:0 0 0 1px #36ed9d40,0 0 18px #3
  #view-ask .chatlayout{min-height:0!important;overflow:hidden!important}
  #view-ask .chatmessages{overflow-y:auto!important;overscroll-behavior:contain!important;-webkit-overflow-scrolling:touch}
 }
+
+/* Consent-based research prompt and evidence links */
+.research-choice{margin-top:12px;padding:13px;border:1px solid #3c647b;border-radius:14px;background:linear-gradient(145deg,#102434,#111d2b);max-width:100%}
+.research-choice>strong{display:block;color:#eaf8ff;font-size:12px}
+.research-choice>p{margin:7px 0 11px;color:#a9bdcf;font-size:11px;line-height:1.65}
+.research-actions{display:flex;gap:8px;flex-wrap:wrap}
+.research-actions button{min-height:39px;padding:9px 12px;border-radius:10px;font-size:10px;font-weight:800}
+.research-yes{border:1px solid #2c9e83;background:#123b37;color:#a8f4dc}
+.research-no{border:1px solid #405267;background:#172536;color:#c5d2df}
+.research-actions button:disabled{opacity:.5;cursor:wait}
+.research-progress{white-space:pre-wrap;margin:10px 0 0!important;color:#d8e8f5!important}
+.research-declined{margin-top:10px!important;color:#a8bdcf!important}
+.research-sources{display:grid;gap:7px;margin-top:12px;padding-top:10px;border-top:1px solid #31485b}
+.research-sources strong{font-size:10px;color:#86dbe8;margin-bottom:2px}
+.research-sources a{color:#a9d8ff;font-size:10px;text-decoration:underline;overflow-wrap:anywhere}
+@media(max-width:520px){.research-actions{display:grid;grid-template-columns:1fr}.research-actions button{width:100%}}
 </style>
