@@ -1237,7 +1237,7 @@ const explicitModel=extractDysonModel(question);
 const generalStockInventory=/\b(hangi cihaz(?:lar|ların)|hangi model(?:ler|lerin)|tüm cihazlar|tüm modeller|stoklarda olan|stokta olan|stokta bulunan)\b/i.test(question)&&/hazne|filtre|batarya|başlık|boru|yedek parça/i.test(question);
 const switchesProduct=/airblade|supersonic|airwrap|purifier|corrale|airstrait/i.test(question);
 const recentProductSwitch=[...history].reverse().find(x=>/airblade|supersonic|airwrap|purifier|corrale|airstrait/i.test(String(x?.q||x?.effectiveQuestion||'')));
-const continuingNonVacuum=!switchesProduct&&!!recentProductSwitch&&/\b(bu cihaz|bu ürün|bunun|bu model)\b/i.test(question);
+const continuingNonVacuum=!switchesProduct&&!!recentProductSwitch&&/\b(bu cihaz|bu ürün|bunun|bu model)/i.test(question);
 const model=explicitModel||(generalStockInventory||switchesProduct||continuingNonVacuum?'':(prior?.model||extractDysonModel(prior?.effectiveQuestion||prior?.q||'')));
 const contextualPhrase=/\b(bu konuda|aynı konuda|bununla ilgili|bu parçanın|bu parçayla|bu cihazla|bu modelde|ikisi|ikisini|ikisinin|her ikisi|her ikisini)\b/.test(question.toLocaleLowerCase('tr-TR'));
 const shortFollowup=!generalStockInventory&&history.length>0&&(contextualPhrase||(
@@ -1344,7 +1344,7 @@ function resolvePartDetails(question,effectiveQuestion,matches){
  const contextualFollowup=/\b(peki|bu|bunun|buna|bu parça|bu parçanın|bu konuda|aynısı|ikisi|ikisini|ikisinin|her ikisini|stok|stokta|mevcut|farkı|görevi)\b/.test(q.toLocaleLowerCase('tr-TR'));
  const unrelatedProductContext=/airblade|supersonic|airwrap|purifier|corrale|airstrait/i.test(q+' '+context);
  const recentNonVacuum=[...history].reverse().find(item=>/airblade|supersonic|airwrap|purifier|corrale|airstrait/i.test(String(item?.q||item?.effectiveQuestion||'')));
- const latestPart=(unrelatedProductContext||recentNonVacuum&&/\b(bu cihaz|bu ürün|bunun)\b/i.test(q))?null:history.find(item=>item&&item.partCode&&item.partType&&(!model||!item.model||extractDysonModel(item.model)===model));
+ const latestPart=(unrelatedProductContext||recentNonVacuum&&/\b(bu cihaz|bu ürün|bunun)/i.test(q))?null:history.find(item=>item&&item.partCode&&item.partType&&(!model||!item.model||extractDysonModel(item.model)===model));
  const contextType=detectPartType(context);
  const type=explicitType||(contextualFollowup&&latestPart?normalizeType(latestPart.partType):contextType);
  let historyCode='';
@@ -1484,8 +1484,7 @@ async function runApprovedResearch(ctx){
     const exactUrl=String(r.url||'').includes(details.code);
     const exactContent=String(r.content||'').includes(details.code);
     const identity=(String(r.title||'')+' '+String(r.url||'')+' '+String(r.content||'')).toLocaleLowerCase('tr-TR');
-    const typeMatch=!details.type||partTypeTerms(details.type).some(t=>identity.includes(t));
-    return (exactUrl||exactContent)&&typeMatch;
+    return exactUrl||exactContent;
    });
   }
   let answer='',webContext='';
