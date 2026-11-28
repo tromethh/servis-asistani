@@ -1375,16 +1375,16 @@ const photoParts=[];if(photo)photoParts.push(await imageForAI(photo.file));
 const assessment=await assessKnowledge(context.effectiveQuestion,model,matches,context.historyText,photoParts);
 if(assessment.decision==='clarify'){
 const answer=assessment.clarifying_question||'Doğru yönlendirebilmem için cihazınızın tam modelini paylaşır mısınız?';
-loading.lastChild.textContent=answer;state.chat.push({q,answer,model,effectiveQuestion:context.effectiveQuestion});return;
+setBubbleAnswer(loading,answer);state.chat.push({q,answer,model,effectiveQuestion:context.effectiveQuestion});return;
 }
 if(assessment.decision==='research'){
 setBubbleAnswer(loading,'Bilgi hazinesindeki kayıtları inceledim ancak bu soruyu güvenilir biçimde yanıtlayacak yeterli bilgi bulamadım.');
 addResearchChoice(loading,q,context.effectiveQuestion,model,matches);
-state.chat.push({q,answer:loading.lastChild.textContent,model,effectiveQuestion:context.effectiveQuestion});
+state.chat.push({q,answer:'Bilgi hazinesinde yeterli bilgi bulunamadı; internet araştırması önerildi.',model,effectiveQuestion:context.effectiveQuestion});
 }else{
 const prompt='KULLANICI SORUSU:\n'+context.effectiveQuestion+'\nAKTİF MODEL: '+(model||'Belirtilmedi')+'\nÖNCEKİ KONUŞMA:\n'+(context.historyText||'Yok')+'\nBİLGİ BANKASI KAYITLARI:\n'+recordContext(matches)+'\n\nSoruyu doğrudan yanıtla. Birden fazla kaydı karşılaştırman gerekiyorsa karşılaştır. Yalnızca kayıtların açıkça desteklediği bilgileri ver. Kaynak başlığını cevap sonunda belirt.';
 const answer=await callAI([...photoParts,{text:prompt}],aiRules);
-loading.lastChild.textContent=answer;state.chat.push({q,answer,model,effectiveQuestion:context.effectiveQuestion});attachAnswerFeedback(loading,q,answer,matches[0]||null);
+setBubbleAnswer(loading,answer);state.chat.push({q,answer,model,effectiveQuestion:context.effectiveQuestion});attachAnswerFeedback(loading,q,answer,matches[0]||null);
 const related=matches[0]||null;if(related){const relatedBtn=document.createElement('button');relatedBtn.type='button';relatedBtn.className='related-record-link';relatedBtn.textContent='İlgili kaydı görüntüle · '+related.title;relatedBtn.dataset.relatedRecord=related.id;loading.append(relatedBtn);}
 }
 const history=loadJSON('nova_chat',[]);history.push({q,answer:loading.textContent,model,effectiveQuestion:context.effectiveQuestion,at:new Date().toISOString()});saveJSON('nova_chat',history.slice(-30));
@@ -1436,7 +1436,7 @@ sendQuestion();
 $('newChat').addEventListener('click',()=>{
 if(!confirm('Yeni sohbet başlatılsın mı? Mevcut sohbet ekranı temizlenecek.'))return;
 $('messages').innerHTML='';
-state.chat=[];
+state.chat=[];saveJSON('nova_chat',[]);
 addBubble('assistant','Yeni sohbet başladı. Sorunuzu yazabilir veya fotoğraf ekleyebilirsiniz.');
 });
 
