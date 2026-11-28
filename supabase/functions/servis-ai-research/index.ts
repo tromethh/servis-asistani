@@ -132,6 +132,7 @@ Deno.serve(async (req: Request) => {
     // Arama motorlarının kendi sayfaları veya başka alan adları AI bağlamına aktarılmaz.
     const searchQuery = "site:dyson.com.tr " + query;
     const searchEndpoints = [
+      "https://www.bing.com/search?format=rss&q=" + encodeURIComponent(searchQuery),
       "https://html.duckduckgo.com/html/?q=" + encodeURIComponent(searchQuery),
       "https://www.bing.com/search?q=" + encodeURIComponent(searchQuery),
     ];
@@ -158,6 +159,18 @@ Deno.serve(async (req: Request) => {
         });
         if (!upstream.ok) continue;
         const html = await upstream.text();
+
+        // Bing RSS sonuçları, HTML sayfa sınıflarından bağımsız olarak okunur.
+        if (endpoint.includes("format=rss")) {
+          const items = html.matchAll(/<item\\b[^>]*>([\\s\\S]*?)<\\/item>/gi);
+          for (const item of items) {
+            const block = item[1] || "";
+            const titleMatch = block.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i);
+            const linkMatch = block.match(/<link[^>]*>([\\s\\S]*?)<\\/link>/i);
+            if (titleMatch && linkMatch) addSearchResult(stripHtml(linkMatch[1]), titleMatch[1]);
+            if (results.length >= 8) break;
+          }
+        }
 
         // DuckDuckGo sonuç bağlantıları.
         const anchors = html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi);
