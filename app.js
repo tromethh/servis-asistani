@@ -1315,7 +1315,7 @@ const isGeneralInventory=/hangi cihaz(?:lar|ların)|hangi model(?:ler|lerin)|tü
 const isComponentStock=/stok|mevcut|satış|bulunuyor/i.test(currentText)&&/hazne|filtre|batarya|başlık|boru|parça|aksesuar/i.test(currentText+' '+matchText);
 // Takip sorusunda yalnızca en alakalı bilgi kaydındaki, sorulan parçanın kodunu kullan.
 const componentLines=String((matches||[])[0]?.content||'').split(/\r?\n|\\n/);
-const requestedPart=/hazne|toz haznesi/i.test(currentText)?'hazne':
+const requestedPart=/hazne|toz haznesi/i.test(currentText+' '+matchText)?'hazne':
  /filtre/i.test(currentText)?'filtre':
  /batarya|pil/i.test(currentText)?'batarya':
  /başlık/i.test(currentText)?'başlık':
