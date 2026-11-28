@@ -1271,7 +1271,7 @@ const actions=document.createElement('div');actions.className='research-actions'
 const yes=document.createElement('button');yes.type='button';yes.className='research-yes';yes.textContent='🌐 Evet, internette araştır';
 const no=document.createElement('button');no.type='button';no.className='research-no';no.textContent='Hayır, teşekkürler';
 actions.append(yes,no);wrap.append(title,desc,actions);bubble.append(wrap);
-yes.addEventListener('click',()=>runApprovedResearch({bubble,question,effectiveQuestion,model,matches,yes,no,wrap}));
+yes.onclick=()=>runApprovedResearch({bubble,question,effectiveQuestion,model,matches,yes,no,wrap});
 no.addEventListener('click',()=>{
 yes.disabled=true;no.disabled=true;
 const note=document.createElement('p');note.className='research-declined';note.textContent='İnternet araştırması yapılmadı. Yalnızca bilgi hazinesindeki kayıtlarla devam edebiliriz. Bu soruyu doğrulayacak yeterli kayıt bulunmadığı için teknik destek kontrolü gerekiyor.';
