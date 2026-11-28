@@ -1282,6 +1282,41 @@ if(/hazne/.test(clean(question))&&/parça|kod/.test(clean(question))&&/parça ad
 return {r,score,hasModel};
 }).filter(x=>x.score>0&&x.hasModel).sort((a,b)=>b.score-a.score).slice(0,12).map(x=>x.r);
 }
+
+async function interpretCustomerQuery(question,historyText,photoParts=[]){
+ const prompt='Müşteri mesajını teknik servis uzmanı gibi yorumla. Günlük ifadeleri, yazım hatalarını, eksik anlatımı ve fotoğraftaki parçaları dikkate al. Yalnızca JSON döndür: {"search_queries":["..."],"device_or_model":"","component":"","issue":"","intent":"troubleshooting|part|warranty|usage|maintenance|stock|other","needs_clarification":false,"clarifying_question":""}. En fazla 5 teknik arama sorgusu üret. Fotoğraf varsa görünen parçayı tarif et, emin olmadığın şeyi kesinleştirme. Önceki konuşmadaki cihazı yalnızca konu değişmediği açıksa kullan.\nMESAJ: '+question+'\nÖNCEKİ KONUŞMA: '+(historyText||'Yok');
+ try{const raw=await callAI([...photoParts,{text:prompt}],'Müşteri niyetini ve teknik kavramları çıkaran titiz bilgi erişim uzmanısın. Yalnızca JSON döndür.');const parsed=parseJSON(raw);return parsed&&Array.isArray(parsed.search_queries)?parsed:null;}catch{return null;}
+}
+function expandedRecordSearch(question,model,interpretation){
+ const queries=[question,...(interpretation?.search_queries||[]),interpretation?.component,interpretation?.issue].filter(Boolean);
+ const ranked=new Map();
+ for(const query of queries)for(const record of searchRecords(String(query),model))if(!ranked.has(record.id))ranked.set(record.id,record);
+ return [...ranked.values()].slice(0,18);
+}
+function showNoResult(bubble){
+ const box=document.createElement('section');box.className='no-result-card';
+ const label=document.createElement('strong');label.textContent='SONUÇ YOK';box.append(label);bubble.append(box);
+}
+async function runGeneralResearch(ctx){
+ const {bubble,question,effectiveQuestion,model,matches=[],photoParts=[]}=ctx;
+ const card=document.createElement('section');card.className='general-source-card';
+ const head=document.createElement('div');head.className='general-source-head';head.textContent='GENEL İNTERNET';card.append(head);
+ const body=document.createElement('div');body.className='general-source-body';body.textContent='İlgili kaynaklar kontrol ediliyor…';card.append(body);bubble.append(card);
+ try{
+  const response=await fetch(cfg.supabaseUrl.replace(/\/$/,'')+'/functions/v1/servis-ai-general-research',{method:'POST',headers:headers({'Content-Type':'application/json'}),body:JSON.stringify({query:effectiveQuestion||question})});
+  const payload=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(payload.error||'Genel arama tamamlanamadı.');
+  const results=Array.isArray(payload.results)?payload.results:[];
+  if(!results.length){card.remove();showNoResult(bubble);return {results:[],answer:''};}
+  const sourceText=results.map((r,i)=>'[GENEL İNTERNET '+(i+1)+'] '+r.title+'\n'+r.url+'\n'+String(r.content||r.snippet||'').slice(0,3500)).join('\n\n');
+  const prompt='Kullanıcının sorununu aşağıdaki genel internet kaynaklarına dayanarak yanıtla. Bunları Dyson tarafından doğrulanmış gibi sunma. Önce doğrudan çözümü ver. Güvenlik riski varsa güvenli adımları belirt. Kaynaklar yetersiz veya çelişkiliyse tahmin etme. Kaynağa dayanmayan parça kodu, garanti kararı, stok veya uyumluluk iddiası üretme.\nSORU: '+(effectiveQuestion||question)+'\nMODEL: '+(model||'Belirtilmedi')+'\nBİLGİ HAZİNESİ: '+recordContext(matches).slice(0,4000)+'\nGENEL KAYNAKLAR:\n'+sourceText;
+  const answer=await callAI([...photoParts,{text:prompt}],'Genel internet kaynaklarını dikkatle değerlendiren teknik destek uzmanısın. Kaynakların otoritesini abartma.');
+  body.replaceChildren();renderAssistantText(body,answer);
+  results.slice(0,4).forEach(r=>{const a=document.createElement('a');a.className='general-source-link';a.href=r.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=r.title||r.url;card.append(a);});
+  return {results,answer};
+ }catch{card.remove();showNoResult(bubble);return {results:[],answer:''};}
+}
+
 function recordContext(matches){
 return matches.length?matches.map((r,i)=>'[KAYNAK '+(i+1)+'] '+r.title+'\nKategori: '+r.category+' / '+r.group+'\n'+r.content).join('\n\n---\n\n'):'İlgili kayıt bulunamadı.';
 }
@@ -1504,7 +1539,12 @@ async function runApprovedResearch(ctx){
    if(relevant.length){
     const prompt='Kullanıcının sorusunu yalnızca aşağıdaki resmî Dyson Türkiye sayfalarına dayanarak yanıtla. Bilgi Hazinesi içeriğini kullanma; web yanıtını ayrı tut. Önce doğrudan sonucu ver. Desteklenmeyen kod, stok, uyumluluk veya teknik özellik üretme. Kısa cevap ver; ayrıntı istenmedikçe 1-3 cümle.\nSORU: '+effectiveQuestion+'\nMODEL: '+(model||'Belirtilmedi')+'\nDYSON TÜRKİYE KAYNAKLARI:\n'+webContext;
     answer=await callAI([{text:prompt}],'Yalnızca resmî Dyson Türkiye kaynaklarının açıkça desteklediği teknik bilgileri ver.');
-   }else answer='Dyson Türkiye’nin resmî sayfalarında bu soruyu doğrulayacak doğrudan bir kaynak bulamadım. Bu nedenle tahmin yürütmüyorum.';
+   }else {
+    const general=await runGeneralResearch({bubble,question,effectiveQuestion,model,matches,photoParts:ctx.photoParts||[]});
+    answer=general.answer||'';
+    webContext=general.results.map(r=>String(r.content||r.snippet||'')).join('\n');
+    if(!general.results.length)return {results:[],answer:'SONUÇ YOK',webContext:''};
+   }
   }
   if(silent){
    if(webContext)addSuggestedQuestions(bubble,question,answer||'Bilgi Hazinesi yanıtı',model,matches,webContext);
@@ -1584,7 +1624,7 @@ async function sendQuestion(){
  $('question').value='';$('question').style.height='';$('questionPhoto').value='';state.photo=null;$('questionPhotoName').textContent='Görsel eklenmedi';
  const loading=addBubble('assistant','Bilgi Hazinesi ve konuşma bağlamı inceleniyor…');
  try{
-  const context=resolveConversation(q||'Ekli fotoğrafı teknik açıdan incele.'),model=context.model;
+  const context=resolveConversation(q||'Ekli fotoğrafı teknik açıdan incele.');let model=context.model;
   const recap=resolvePartStockRecap(q);
   if(recap){
    const answer='İlk sorduğun üç V12 parçası ve kayıtlı stok sonuçları:\n'+recap;
@@ -1594,11 +1634,14 @@ async function sendQuestion(){
    attachAnswerFeedback(loading,q,answer,null);
    return;
   }
-  let matches=searchRecords(context.effectiveQuestion,model);
+  const photoParts=[];if(photo)photoParts.push(await imageForAI(photo.file));
+  const interpretation=await interpretCustomerQuery(context.effectiveQuestion,context.historyText,photoParts);
+  model=extractDysonModel(String(interpretation?.device_or_model||''))||model;
+  let matches=expandedRecordSearch(context.effectiveQuestion,model,interpretation);
   const partCodeIntent=/\b(?:parça|yedek\s*parça|başlık|filtre|hazne|batarya|boru|adaptör|rulo)\s+(?:parça\s*)?kod\w*\b|parça\s*numarası|kodunu\b/i.test(q);
   if(partCodeIntent)matches=matches.filter(isPartCodeRecord);
   const nonVacuumProduct=/airblade|supersonic|airwrap|purifier|corrale|airstrait/i.test(q+' '+context.effectiveQuestion);
-  const needsModel=/filtre|batarya|pil|adaptör|şarj|başlık|boru|hazne|parça|kod|uyumlu|aksesuar/i.test(context.effectiveQuestion);
+  
   if(nonVacuumProduct&&/batarya|pil|battery/i.test(q)){
    const answer='Airblade V için doğrulanmış bir batarya parça kodu bulamadım. Önceki V12 batarya kodu bu cihaza ait değildir; yanlış kod vermiyorum.';
    setBubbleAnswer(loading,answer);loading.classList.add('knowledge-result');
@@ -1606,11 +1649,10 @@ async function sendQuestion(){
    const saved=loadJSON('nova_chat',[]);saved.push({q,answer,model:'',effectiveQuestion:context.effectiveQuestion,partType:'',partCode:'',at:new Date().toISOString()});saveJSON('nova_chat',saved.slice(-30));
    return;
   }
-  if(needsModel&&!model&&!nonVacuumProduct){
-   const answer='Doğru parçayı kontrol edebilmem için Dyson modelini belirtir misiniz?';
-   setBubbleAnswer(loading,answer);state.chat.push({q,answer,model:'',effectiveQuestion:context.effectiveQuestion});return;
+  if(!model&&interpretation?.needs_clarification&&interpretation?.clarifying_question){
+   setBubbleAnswer(loading,interpretation.clarifying_question);
+   state.chat.push({q,answer:interpretation.clarifying_question,model:'',effectiveQuestion:context.effectiveQuestion});return;
   }
-  const photoParts=[];if(photo)photoParts.push(await imageForAI(photo.file));
   const stockQuestion=/stok|stokta|mevcut|satışta|satın alınabilir|sepete ekle|haber ver/i.test(q);
   const partCodeQuestion=/\b(?:parça|yedek\s*parça|başlık|filtre|hazne|batarya|boru|adaptör|rulo)\s+(?:parça\s*)?kod\w*\b|parça\s*numarası|kodunu\b/i.test(q);
   const details=resolvePartDetails(q,context.effectiveQuestion,matches);
@@ -1648,10 +1690,10 @@ async function sendQuestion(){
     const bankAnswer=await callAI([...photoParts,{text:bankPrompt}],'Yalnızca Bilgi Hazinesi kayıtlarını kullanan teknik asistansın.');
     const bankCard=document.createElement('div');bankCard.className='bubble-content knowledge-result';renderAssistantText(bankCard,bankAnswer);loading.append(bankCard);
    }
-   await runApprovedResearch({bubble:loading,question:q,effectiveQuestion:context.effectiveQuestion,model,matches});
-   if(!loading.querySelector('.research-complete'))setBubbleAnswer(loading,'Resmî kaynak araştırması tamamlanamadı.');
+   await runApprovedResearch({bubble:loading,question:q,effectiveQuestion:context.effectiveQuestion,model,matches,photoParts});
+   if(!loading.querySelector('.research-complete')&&!loading.querySelector('.general-source-card')&&!loading.querySelector('.no-result-card'))showNoResult(loading);
   }else{
-   const prompt='KULLANICI SORUSU:\n'+context.effectiveQuestion+'\nAKTİF MODEL: '+(model||'Belirtilmedi')+'\nÖNCEKİ KONUŞMA:\n'+(context.historyText||'Yok')+'\nBİLGİ HAZİNESİ KAYITLARI:\n'+recordContext(matches)+'\n\nYANIT STİLİ: Kullanıcının ne istediğini bağlamdan anla. Kod soruyorsa yalnızca doğru parça adı ve kodunu öne çıkar. Stok soruyorsa stok tahmini yapma. İlk cümlede doğrudan cevap ver. Gereksiz giriş yapma. Basit soruya kısa, açıklama veya karşılaştırma isteyen soruya yeterli ayrıntıda yanıt ver. Sadece kayıtların desteklediği bilgiyi aktar.';
+   const prompt='MÜŞTERİ İHTİYACI: '+JSON.stringify(interpretation||{})+'\nKULLANICI SORUSU:\n'+context.effectiveQuestion+'\nAKTİF MODEL: '+(model||'Belirtilmedi')+'\nÖNCEKİ KONUŞMA:\n'+(context.historyText||'Yok')+'\nBİLGİ HAZİNESİ KAYITLARI:\n'+recordContext(matches)+'\n\nYANIT STİLİ: Kullanıcının ne istediğini bağlamdan anla. Kod soruyorsa yalnızca doğru parça adı ve kodunu öne çıkar. Stok soruyorsa stok tahmini yapma. İlk cümlede doğrudan cevap ver. Gereksiz giriş yapma. Basit soruya kısa, açıklama veya karşılaştırma isteyen soruya yeterli ayrıntıda yanıt ver. Sadece kayıtların desteklediği bilgiyi aktar.';
    answer=multiPartCodeList
     ? multiPartCodeList
     : contextualFilterCodeList
