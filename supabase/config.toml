@@ -1,0 +1,6 @@
+project_id = "oojtiixfmwdnvpimbtlm"
+
+[functions.servis-ai-research]
+# The app calls this public, read-only search endpoint with its publishable key.
+# No private credentials or knowledge-bank writes are exposed by this function.
+verify_jwt = false
