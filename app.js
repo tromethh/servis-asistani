@@ -1269,6 +1269,7 @@ hasModel=(!titleModel||titleModel===model)&&containsModel;
 score+=hasModel?35:-100;
 }
 if(/\b(parça kodu|parça listesi|yedek parça)\b/.test(clean(question))&&/parça|kod|part/.test(hay))score+=5;
+if(/hazne/.test(clean(question))&&/parça|kod/.test(clean(question))&&/parça adı\s*:\s*(?:şeffaf toz )?hazne/.test(hay)&&/parça kodu\s*:/.test(hay))score+=100;
 return {r,score,hasModel};
 }).filter(x=>x.score>0&&x.hasModel).sort((a,b)=>b.score-a.score).slice(0,12).map(x=>x.r);
 }
