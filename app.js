@@ -940,10 +940,11 @@ extracted.push('BİRLİKTE ANALİZ EDİLEN FOTOĞRAFLAR: '+imageNames.join(', ')
 const normalizeExtractedText=value=>String(value||'').replace(/\\r\\n/g,'\n').replace(/\\n/g,'\n').replace(/\\r/g,'\n').trim();
 const finalContent=[content,...extracted].map(normalizeExtractedText).filter(Boolean).join('\n\n\n--- EKLİ KAYNAK ---\n\n\n');
 
+const assignment=normalizeAssignment(aiCategory,aiGroup,title||aiTitle,finalContent);
 state.draft={
 title:title||aiTitle||files[0]?.name.replace(/\.[^.]+$/,'')||'Yeni teknik bilgi',
-category:aiCategory,
-group:aiGroup,
+category:assignment.category,
+group:assignment.group,
 content:finalContent
 };
 
