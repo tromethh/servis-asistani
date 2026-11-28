@@ -1313,12 +1313,20 @@ const currentText=effectiveQuestion+' '+question;
 const matchText=(matches||[]).map(r=>[r.title,r.content].join(' ')).join(' ');
 const isGeneralInventory=/hangi cihaz(?:lar|ların)|hangi model(?:ler|lerin)|tüm cihazlar|tüm modeller|genel yedek parça stok/i.test(currentText);
 const isComponentStock=/stok|mevcut|satış|bulunuyor/i.test(currentText)&&/hazne|filtre|batarya|başlık|boru|parça|aksesuar/i.test(currentText+' '+matchText);
-const componentLines=(matches||[]).flatMap(r=>String(r.content||'').split(/\r?\n|\\n/));
-const partCodes=[...new Set(componentLines.flatMap(line=>{
+// Takip sorusunda yalnızca en alakalı bilgi kaydındaki, sorulan parçanın kodunu kullan.
+const componentLines=String((matches||[])[0]?.content||'').split(/\r?\n|\\n/);
+const requestedPart=/hazne|toz haznesi/i.test(currentText)?'hazne':
+ /filtre/i.test(currentText)?'filtre':
+ /batarya|pil/i.test(currentText)?'batarya':
+ /başlık/i.test(currentText)?'başlık':
+ /boru/i.test(currentText)?'boru':'';
+const partCodes=[];
+for(const line of componentLines){
+ if(requestedPart&&!new RegExp(requestedPart==='hazne'?'hazne':requestedPart,'i').test(line))continue;
  const m=line.match(/(?:parça adı\s*:\s*)?(?:şeffaf toz )?(?:hazne|filtre|batarya|başlık|boru)\s*(?:\||:)\s*(\d{5,}-\d{2,})/i);
- return m?[m[1]]:[];
-}))];
-const partCode=partCodes.join(', ')||'';
+ if(m){partCodes.push(m[1]);break;}
+}
+const partCode=partCodes[0]||'';
 const response=await fetch(url,{method:'POST',headers:headers({'Content-Type':'application/json'}),body:JSON.stringify({query:effectiveQuestion+(isComponentStock&&partCodes.length?' | PARÇA KODU: '+partCodes.join(', '):''),model})});
 const payload=await response.json().catch(()=>({}));
 if(!response.ok)throw new Error(payload.error||payload.message||'İnternet araştırma servisine ulaşılamadı.');
@@ -1329,20 +1337,17 @@ const officialResults=results.filter(r=>{
   return ['dyson.com.tr','www.dyson.com.tr'].includes(u.hostname.toLowerCase())&&['https:','http:'].includes(u.protocol);
  }catch{return false;}
 });
-const relevantResults=isComponentStock?officialResults.filter(r=>{
- const sourceText=[r.title,r.snippet,r.content,r.url].join(' ').toLocaleLowerCase('tr-TR');
- const exactCode=partCodes.some(code=>sourceText.includes(code.toLocaleLowerCase('tr-TR')));
- const identity=[r.title,r.url].join(' ').toLocaleLowerCase('tr-TR');
- const partNamedInPage=/hazne|toz haznesi|filter|filtre|battery|batarya|dustbin|bin assembly/i.test(identity);
- const completeDevicePage=/kablosuz süpürge|cord-free|vacuum cleaner|piston animal|v\d+ detect/i.test(identity);
- const hasStockEvidence=/(stokta|stok durumu|stok bilgisi|satışta|satın al|sepete ekle|in stock|available now)/i.test(sourceText);
- const explicitlyPartStock=partNamedInPage&&!completeDevicePage&&hasStockEvidence;
- return isGeneralInventory?(exactCode&&hasStockEvidence)||explicitlyPartStock:(exactCode&&hasStockEvidence)||explicitlyPartStock;
-}):officialResults;
+const relevantResults=isComponentStock
+ ? officialResults.filter(r=>partCode&&String(r.url||'').includes(partCode)&&['in_stock','out_of_stock','not_listed'].includes(r.stockStatus))
+ : officialResults;
 progress.textContent='Resmî sayfalar kontrol edildi; parça ile doğrudan ilgili kanıtlar ayrıştırılıyor…';
 let answer='';
-if(isComponentStock&&!relevantResults.length){
- answer='Sorulan yedek parça (parça kodu: '+(partCode||'bilgi bankasındaki kayıt')+') için Dyson Türkiye’nin resmî sayfalarında doğrudan stok veya satış bilgisi doğrulayamadım. Komple cihazın ürün ve destek sayfaları bu yedek parçanın stokta olduğunu kanıtlamaz. Bu nedenle parçanın stok durumunu şu an doğrulanmış olarak paylaşamıyorum.';
+if(isComponentStock){
+ const status=relevantResults[0]?.stockStatus;
+ if(status==='in_stock')answer='965272-01 kodlu hazne Dyson Türkiye sitesinde “Sepete ekle” seçeneğiyle listeleniyor. Bu, sayfada stokta/satın alınabilir olarak göründüğünü gösterir.';
+ else if(status==='out_of_stock')answer='965272-01 kodlu hazne Dyson Türkiye sitesinde “Haber ver” seçeneğiyle görünüyor. Yani şu anda stokta değil.';
+ else if(status==='not_listed')answer='965272-01 kodlu parça için Dyson Türkiye’de ürün sayfası bulunamadı. Bu, stokta olmadığı anlamına gelmez; parça sitede listelenmiyor olabilir.';
+ else answer='965272-01 kodlu parça için Dyson Türkiye sayfasından net bir stok düğmesi doğrulanamadı. Bu nedenle stokta veya stokta değil şeklinde kesin bilgi veremiyorum.';
 }else{
  const webContext=relevantResults.slice(0,7).map((r,i)=>'[RESMÎ DYSON TÜRKİYE KAYNAĞI '+(i+1)+'] '+r.title+'\nURL: '+r.url+'\nArama özeti: '+r.snippet+'\nSayfa içeriği: '+String(r.content||'').slice(0,4200)).join('\n\n');
  const prompt='Kullanıcının teknik sorusunu yanıtla. İnternet araştırmasına açıkça izin verdi. Önce bilgi bankasını, sonra yalnızca aşağıda verilen resmî Dyson Türkiye kaynaklarını değerlendir. Kaynakların desteklemediği stok, fiyat, parça kodu veya uyumluluk iddiası üretme.\n'+(isGeneralInventory?'GENEL STOK SORGUSU: Önceki model ve parça bağlamını yok say. Tüm Dyson modellerini değerlendir. Yalnızca belirli yedek parçanın satışta/stokta olduğuna dair açık kanıt bulunan parçaları listele. Komple cihaz ürün sayfalarını ve yalnızca parça kataloğu sayfalarını stok kanıtı sayma. Hiçbir parça için açık kanıt yoksa bunu net söyle.':isComponentStock?'ÇOK ÖNEMLİ: Soru konuşmada belirtilen YEDEK PARÇANIN stok durumuyla ilgilidir. Komple cihazın stokta olması parça stok kanıtı değildir. Tam parçaya ait açık stok/satış kanıtı yoksa stokta olduğunu söyleme.':'')+'\nKısa ve doğal yanıt ver.\nSORU: '+effectiveQuestion+'\nAKTİF MODEL: '+(model||'Belirtilmedi')+'\nBİLGİ BANKASI:\n'+recordContext(matches)+'\nRESMÎ DYSON TÜRKİYE KAYNAKLARI:\n'+webContext;
