@@ -137,11 +137,11 @@ Deno.serve(async (req: Request) => {
       "https://www.bing.com/search?q=" + encodeURIComponent(searchQuery),
     ];
 
-    const results: Array<{ title: string; url: string; snippet: string }> = [];
+    const diagnostics = { endpoints: [] as Array<Record<string, unknown>>, parsedCandidates: 0, allowedDysonLinks: 0, fetchedPages: 0, usablePages: 0 };\n    const results: Array<{ title: string; url: string; snippet: string }> = [];
     const addSearchResult = (rawHref: string, rawTitle: string) => {
-      const url = unwrapUrl(rawHref);
+      diagnostics.parsedCandidates++;\n      const url = unwrapUrl(rawHref);
       const title = stripHtml(rawTitle);
-      if (!url || !isAllowedDysonUrl(url) || !title) return;
+      if (!url || !isAllowedDysonUrl(url) || !title) return;\n      diagnostics.allowedDysonLinks++;
       if (results.some((item) => item.url === url)) return;
       results.push({ title, url, snippet: "" });
     };
@@ -203,7 +203,7 @@ Deno.serve(async (req: Request) => {
       content: await fetchPageText(item.url),
     })));
 
-    const verified = enriched.filter((item) => isAllowedDysonUrl(item.url) && item.content.length > 0);
+    const verified = enriched.filter((item) => isAllowedDysonUrl(item.url) && item.content.length > 0);\n    diagnostics.usablePages = verified.length;\n    console.log("DYSON_RESEARCH_SUMMARY", JSON.stringify({ ...diagnostics, finalResults: verified.length }));
     return new Response(JSON.stringify({ results: verified, provider: "Dyson.com.tr only" }), {
       headers: { ...corsHeaders, "Content-Type": "application/json; charset=utf-8" },
     });
