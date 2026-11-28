@@ -1479,8 +1479,6 @@ async function sendQuestion(){
  try{
   const context=resolveConversation(q||'Ekli fotoğrafı teknik açıdan incele.'),model=context.model;
   let matches=searchRecords(context.effectiveQuestion,model);
-  const partCodeIntent=/\b(?:parça|yedek\s*parça|başlık|filtre|hazne|batarya|boru|adaptör|rulo)\s+(?:parça\s*)?kodu\b|parça\s*numarası|kodunu\b/i.test(q);
-  if(partCodeIntent)matches=matches.filter(isPartCodeRecord);
   const partCodeIntent=/\\b(?:parça|yedek\\s*parça|başlık|filtre|hazne|batarya|boru|adaptör|rulo)\\s+(?:parça\\s*)?kodu\\b|parça\\s*numarası|kodunu\\b/i.test(q);
   if(partCodeIntent)matches=matches.filter(isPartCodeRecord);
   const needsModel=/filtre|batarya|pil|adaptör|şarj|başlık|boru|hazne|parça|kod|uyumlu|aksesuar/i.test(context.effectiveQuestion);
