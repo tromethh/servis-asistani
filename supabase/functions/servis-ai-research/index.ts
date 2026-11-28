@@ -83,7 +83,8 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    const searchUrl = "https://html.duckduckgo.com/html/?q=" + encodeURIComponent(query + " Dyson");
+    // Arama sorgusu daima Dyson Türkiye alan adıyla sınırlandırılır.
+    const searchUrl = "https://html.duckduckgo.com/html/?q=" + encodeURIComponent("site:dyson.com.tr " + query);
     const upstream = await fetch(searchUrl, {
       headers: {
         "User-Agent": "Mozilla/5.0 (compatible; DysonTechnicalAssistant/1.0)",
@@ -99,22 +100,23 @@ Deno.serve(async (req: Request) => {
     for (const anchor of anchors) {
       if (results.length >= 8) break;
       const url = unwrapUrl(anchor[1]);
-      if (!url) continue;
+      if (!url || !isAllowedDysonUrl(url)) continue;
       const title = stripHtml(anchor[2]);
       const nearby = html.slice(anchor.index || 0, (anchor.index || 0) + 5000);
       const snippetMatch = nearby.match(/<(?:a|div)[^>]*class="[^"]*result__snippet[^"]*"[^>]*>([\s\S]*?)<\/(?:a|div)>/i);
       const snippet = snippetMatch ? stripHtml(snippetMatch[1]) : "";
       if (!title || results.some((item) => item.url === url)) continue;
-      results.push({ title, url, snippet });
+      results.push({ title, url, snippet: "" });
     }
 
-    results.sort((a, b) => Number(new URL(b.url).hostname.endsWith("dyson.com")) - Number(new URL(a.url).hostname.endsWith("dyson.com")));
+    // Yalnızca dyson.com.tr ve alt alan adları kabul edilir; başka alan adları hiçbir aşamada modele aktarılmaz.
     const enriched = await Promise.all(results.slice(0, 6).map(async (item) => ({
       ...item,
       content: await fetchPageText(item.url),
     })));
 
-    return new Response(JSON.stringify({ results: enriched, provider: "DuckDuckGo HTML" }), {
+    const verified = enriched.filter((item) => isAllowedDysonUrl(item.url) && item.content.length > 0);
+    return new Response(JSON.stringify({ results: verified, provider: "Dyson.com.tr only" }), {
       headers: { ...corsHeaders, "Content-Type": "application/json; charset=utf-8" },
     });
   } catch (error) {
