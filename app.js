@@ -1318,7 +1318,7 @@ function resolvePartDetails(question,effectiveQuestion,matches){
   }
   if(type&&historyCode)break;
  }
- const terms=partTypeTerms(type).sort((a,b)=>b.length-a.length);
+ const terms=type?partTypeTerms(type).sort((a,b)=>b.length-a.length):[];
  const escapeRegExp=value=>String(value).replace(/[.*+?^$()|[\]\\]/g,'\\$&');
  let recordCode='';
  for(const record of matches||[]){
