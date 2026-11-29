@@ -107,18 +107,19 @@ $('aiStatusRefresh')?.addEventListener('click',async()=>{
  if(!btn||btn.disabled)return;
  const label=btn.textContent;
  btn.disabled=true;
- btn.textContent='Gerçek istek gönderiliyor…';
+ btn.textContent='Gemini test ediliyor…';
  try{
   await callAI([{text:'Bu bir sistem bağlantı testidir. Yalnızca BAĞLANTI OK yaz.'}],'Bu yalnızca sağlayıcı bağlantısını doğrulamak için kısa bir testtir. Tek satır yanıt ver.');
-  toast('Gerçek yapay zekâ isteği başarılı.');
+  toast('Gemini gerçek istek testi başarılı.');
  }catch(error){
-  toast('Gerçek bağlantı testi başarısız: '+String(error?.message||error).slice(0,180));
+  toast('Gemini testi başarısız: '+String(error?.message||error).slice(0,180));
  }finally{
   btn.disabled=false;
   btn.textContent=label;
   renderAIStatus();
  }
 });
+$('aiProvidersTest')?.addEventListener('click',testBackupProviders);
 setInterval(updateClock,15000);
 
 function cfgReady(){return !!(cfg.supabaseUrl&&cfg.supabaseAnonKey);}
@@ -531,6 +532,35 @@ if(e.name==='AbortError')throw new Error('Yapay zekâ yanıt süresi aşıldı.'
 throw e;
 }
 finally{clearTimeout(timer);}
+}
+
+async function testBackupProviders(){
+ const btn=$('aiProvidersTest');if(!btn||btn.disabled)return;
+ btn.disabled=true;const label=btn.textContent;btn.textContent='3 sağlayıcı test ediliyor…';
+ const providers=[['cloudflare','Cloudflare Workers AI'],['groq','Groq'],['openrouter','OpenRouter']];
+ const endpoint=cfg.supabaseUrl.replace(/\/$/,'')+'/functions/v1/'+(cfg.aiFunction||'servis-ai-generate');
+ const results=await Promise.all(providers.map(async([key,name])=>{
+  try{
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),45000);
+   let response,data;
+   try{
+    response=await fetch(endpoint,{method:'POST',headers:headers({'Content-Type':'application/json'}),body:JSON.stringify({action:'test_provider',provider:key}),signal:controller.signal});
+    data=await response.json().catch(()=>({}));
+   }finally{clearTimeout(timer);}
+   if(!response.ok)throw new Error(data.error||data.message||'API isteği başarısız ('+response.status+').');
+   const answer=String(data.text||data.answer||'').trim();if(!answer)throw new Error('Sağlayıcı boş yanıt döndürdü.');
+   return {key,name,status:'ok',model:data.model||name,error:''};
+  }catch(error){
+   const message=error?.name==='AbortError'?'Test zaman aşımına uğradı.':String(error?.message||error).slice(0,220);
+   return {key,name,status:/429|quota|resource_exhausted|rate.?limit/i.test(message)?'quota':'error',model:name,error:message};
+  }
+ }));
+ const state=loadJSON('nova_ai_provider_status',{});
+ results.forEach(x=>state[x.key]={status:x.status,model:x.model,at:new Date().toISOString(),error:x.error});
+ state.updatedAt=new Date().toISOString();saveJSON('nova_ai_provider_status',state);renderAIStatus();
+ const ok=results.filter(x=>x.status==='ok').length;
+ toast('Yedek sağlayıcı testi tamamlandı: '+ok+'/3 başarılı.');
+ btn.disabled=false;btn.textContent=label;
 }
 
 function parseJSON(raw){
