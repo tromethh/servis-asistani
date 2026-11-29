@@ -1258,8 +1258,8 @@ return {model,effectiveQuestion,historyText,generalStockInventory};
 
 function normalizeSearchText(value){
  return String(value||'').toLocaleLowerCase('tr-TR').normalize('NFD')
-  .replace(/[\\u0300-\\u036f]/g,'').replace(/ı/g,'i')
-  .replace(/[^a-z0-9]+/g,' ').replace(/\\s+/g,' ').trim();
+  .replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i')
+  .replace(/[^a-z0-9]+/g,' ').replace(/\s+/g,' ').trim();
 }
 function editDistanceAtMostTwo(a,b){
  if(Math.abs(a.length-b.length)>2)return 3;
@@ -1329,10 +1329,10 @@ function searchRecords(question,model=''){
    const modelTokens=[...String(r.title+' '+r.content).matchAll(/\b(?:V\s?\d{1,2}|SV\s?\d{2,3}|GEN\s?5|(?:WP|HP|PH|BP|TP|AM|DP|HD|HS|AB|ER|RB)\s?\d{2,3}[A-Z]?)\b/gi)]
     .map(m=>normalizeSearchText(extractDysonModel(m[0])||m[0]));
    const recordAliases=new Set(modelTokens.flatMap(x=>{
-    const compact=x.replace(/\\s+/g,'');
+    const compact=x.replace(/\s+/g,'');
     return [x,compact,...modelAliases(compact).map(normalizeSearchText)];
    }));
-   const containsRequested=aliases.some(a=>recordAliases.has(a)||recordAliases.has(a.replace(/\\s+/g,'')));
+   const containsRequested=aliases.some(a=>recordAliases.has(a)||recordAliases.has(a.replace(/\s+/g,'')));
    const titleModel=extractDysonModel(r.title||'');
    const genericRecord=modelTokens.length===0;
    hasModel=genericRecord||containsRequested||(!titleModel&&recordAliases.size===0);
@@ -1574,9 +1574,9 @@ async function runApprovedResearch(ctx){
    try{const u=new URL(r.url);return u.protocol==='https:'&&(u.hostname==='dyson.com.tr'||u.hostname.endsWith('.dyson.com.tr'));}catch{return false;}
   });
   const relevanceText=String(effectiveQuestion||question||'').toLocaleLowerCase('tr-TR');
-  const relevanceTokens=[...new Set(relevanceText.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').split(/[^a-z0-9]+/).filter(t=>t.length>=4&&!['onceki','konu','takip','sorusu','hakkinda','nedir','nasil','farki','karsilastir','dyson','model','parca','kodu','stokta','misin'].includes(t)))];
+  .replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i')
   let relevant=official.filter(r=>{
-   const hay=(String(r.title||'')+' '+String(r.url||'')+' '+String(r.content||'')).toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');
+  .replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i')
    return relevanceTokens.length>0&&relevanceTokens.some(token=>hay.includes(token));
   });
   if(details.code){
