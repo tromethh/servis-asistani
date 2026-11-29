@@ -1435,7 +1435,7 @@ function extractPartCodeFromRecord(record,type){
   const cells=content.split('|').map(x=>x.trim()).filter(Boolean);
   for(let i=0;i<cells.length-2;i++){
    if(!/^filtre$/i.test(cells[i]))continue;
-   const codeMatch=cells[i+1].match(/(\\d{5,}-\\d{2,})/);
+   const codeMatch=cells[i+1].match(/(\d{5,}-\d{2,})/);
    if(!codeMatch)continue;
    const description=cells[i+2]||'';
    const isBlue=/mavi|hepa/i.test(description);
