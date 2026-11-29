@@ -86,8 +86,6 @@ document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',(
 if(b.dataset.view==='home'){
 go('home');
 updateClock();
-renderAIStatus();
-$('aiStatusRefresh')?.addEventListener('click',()=>{renderAIStatus();toast('Son istek kayıtları yenilendi.');});
 renderHome();
 renderTimer();
 return;
@@ -103,6 +101,8 @@ $('today').textContent=d.toLocaleDateString('tr-TR',{day:'2-digit',month:'long',
 }
 
 updateClock();
+renderAIStatus();
+$('aiStatusRefresh')?.addEventListener('click',()=>{renderAIStatus();toast('Son kayıtlı istek durumu gösterildi.');});
 setInterval(updateClock,15000);
 
 function cfgReady(){return !!(cfg.supabaseUrl&&cfg.supabaseAnonKey);}
