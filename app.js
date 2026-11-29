@@ -86,6 +86,8 @@ document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',(
 if(b.dataset.view==='home'){
 go('home');
 updateClock();
+renderAIStatus();
+$('aiStatusRefresh')?.addEventListener('click',()=>{renderAIStatus();toast('Son istek kayıtları yenilendi.');});
 renderHome();
 renderTimer();
 return;
@@ -466,28 +468,47 @@ return out.trim();
 }
 
 async function setUploadProgress(show,title='',message='',percent=8,step=0){const o=$('uploadProgress');if(!o)return;o.classList.toggle('hidden',!show);if(!show)return;$('uploadProgressTitle').textContent=title;$('uploadProgressText').textContent=message;$('uploadProgressBar').style.width=Math.max(5,Math.min(100,percent))+'%';document.querySelectorAll('#uploadProgressSteps span').forEach((x,i)=>x.classList.toggle('active',i<=step));}
+function saveAIProviderResult(data){
+const state=loadJSON('nova_ai_provider_status',{});
+const provider=String(data.provider||'').toLowerCase();
+const key=provider.includes('gemini')?'gemini':provider.includes('cloudflare')?'cloudflare':provider.includes('groq')?'groq':provider.includes('openrouter')?'openrouter':'';
+if(key)state[key]={status:'ok',model:data.model||key,at:new Date().toISOString(),error:''};
+state.updatedAt=new Date().toISOString();saveJSON('nova_ai_provider_status',state);renderAIStatus();
+}
+function saveAIProviderErrors(errors){
+const state=loadJSON('nova_ai_provider_status',{});
+for(const item of (Array.isArray(errors)?errors:[])){
+const s=String(item),low=s.toLowerCase();let key='';
+if(low.startsWith('gemini'))key='gemini';else if(low.startsWith('cloudflare'))key='cloudflare';else if(low.startsWith('groq'))key='groq';else if(low.startsWith('openrouter'))key='openrouter';
+if(!key)continue;
+const quota=/429|quota|resource_exhausted|rate.?limit/i.test(s);
+state[key]={status:quota?'quota':'error',model:s.split(':')[0]||key,at:new Date().toISOString(),error:s.slice(0,220)};
+}
+state.updatedAt=new Date().toISOString();saveJSON('nova_ai_provider_status',state);renderAIStatus();
+}
+function renderAIStatus(){
+const holder=$('aiProviderList');if(!holder)return;
+const s=loadJSON('nova_ai_provider_status',{});
+const providers=[['gemini','Google Gemini'],['cloudflare','Cloudflare Workers AI'],['groq','Groq'],['openrouter','OpenRouter']];
+const labels={ok:['SON İSTEK BAŞARILI','ok'],quota:['KOTA / HIZ SINIRI','bad'],error:['SON İSTEK HATALI','bad']};
+holder.innerHTML=providers.map(([key,name])=>{
+const x=s[key],label=x?labels[x.status]||['KONTROL GEREKİYOR','warn']:['HENÜZ TEST EDİLMEDİ','unknown'];
+const detail=x?((x.model||name)+' · '+new Date(x.at).toLocaleString('tr-TR')+(x.error?' · '+x.error:'')):'Bu sağlayıcı henüz gerçek bir istekle doğrulanmadı.';
+return '<div class="ai-provider-row"><div><div class="ai-provider-name">'+escapeHTML(name)+'</div><div class="ai-provider-detail">'+escapeHTML(detail)+'</div><div class="ai-provider-quota">Kota kullanımı: sağlayıcıdan doğrulanmış yüzde alınamıyor</div></div><span class="ai-provider-state '+label[1]+'">'+label[0]+'</span></div>';
+}).join('');
+$('aiStatusUpdated').textContent=s.updatedAt?'Son istek kaydı: '+new Date(s.updatedAt).toLocaleString('tr-TR'):'Durum: Henüz kontrol edilmedi';
+}
 async function callAI(parts,systemInstruction){
 const url=cfg.supabaseUrl.replace(/\/$/,'')+'/functions/v1/'+(cfg.aiFunction||'servis-ai-generate');
-const controller=new AbortController();
-const timer=setTimeout(()=>controller.abort(),125000);
+const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),125000);
 try{
-const r=await fetch(url,{
-method:'POST',
-headers:headers({'Content-Type':'application/json'}),
-body:JSON.stringify({action:'generate',parts,systemInstruction,model:'auto'}),
-signal:controller.signal
-});
+const r=await fetch(url,{method:'POST',headers:headers({'Content-Type':'application/json'}),body:JSON.stringify({action:'generate',parts,systemInstruction,model:'auto'}),signal:controller.signal});
 const data=await r.json().catch(()=>({}));
-if(!r.ok)throw new Error(data.error||data.message||`Yapay zekâ servisi yanıt vermedi (${r.status}).`);
-const text=String(data.text||data.answer||'').trim();
-if(!text)throw new Error('Yapay zekâ boş yanıt döndürdü.');
-return text;
-}catch(e){
-if(e.name==='AbortError')throw new Error('Yapay zekâ yanıt süresi aşıldı.');
-throw e;
-}finally{
-clearTimeout(timer);
-}
+if(!r.ok){saveAIProviderErrors(data.providerErrors||[]);throw new Error(data.error||data.message||`Yapay zekâ servisi yanıt vermedi (${r.status}).`);}
+const answer=String(data.text||data.answer||'').trim();if(!answer)throw new Error('Yapay zekâ boş yanıt döndürdü.');
+saveAIProviderResult(data);return answer;
+}catch(e){if(e.name==='AbortError')throw new Error('Yapay zekâ yanıt süresi aşıldı.');throw e;}
+finally{clearTimeout(timer);}
 }
 
 function parseJSON(raw){
