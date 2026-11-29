@@ -1369,7 +1369,7 @@ async function runGeneralResearch(ctx){
   const payload=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(payload.error||'Genel arama tamamlanamadı.');
   const rawResults=Array.isArray(payload.results)?payload.results:[];
-  const blocked=/\\b(porn|porno|sex|sexy|strip|striptube|webcam|camgirl|escort|hentai|xxx|adult|nude|shemale|fetish)\\b/i;
+  const blocked=/\b(porn|porno|pornografi|seks|sex|erotik|yetişkin|çıplak|strip|striptube|webcam|camgirl|escort|hentai|xxx|adult|nude|shemale|fetish|onlyfans)\b/i;
   const queryTerms=normalizeSearchText(effectiveQuestion||question).split(' ').filter(t=>t.length>=3&&!['dyson','makine','cihaz','model','bana','lütfen','nedir','nasıl','hakkında','sorun','şimdi','acaba','var','mı'].includes(t));
   const results=rawResults.filter(r=>{
    const url=String(r.url||'');const title=String(r.title||'');const snippet=String(r.snippet||'');const content=String(r.content||'');
