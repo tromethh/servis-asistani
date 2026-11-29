@@ -1431,6 +1431,20 @@ function extractPartCodeFromRecord(record,type){
  const content=String(record?.content||'');
  if(!content||!type)return '';
  const normalizedType=String(type).toLocaleLowerCase('tr-TR');
+ if(normalizedType==='mavi hepa filtre'||normalizedType==='standart filtre'){
+  for(const line of content.split(/\\r?\\n/)){
+   const cells=line.split('|').map(x=>x.trim()).filter(Boolean);
+   for(let i=0;i<cells.length-2;i++){
+    if(!/^filtre$/i.test(cells[i]))continue;
+    const code=cells[i+1].match(/\\b(\\d{5,}-\\d{2,})\\b/)?.[1];
+    if(!code)continue;
+    const description=cells[i+2]||'';
+    const isBlue=/mavi|hepa/i.test(description);
+    if(normalizedType==='mavi hepa filtre'&&isBlue)return code;
+    if(normalizedType==='standart filtre'&&!isBlue)return code;
+   }
+  }
+ }
  const terms=partTypeTerms(type).map(x=>String(x).toLocaleLowerCase('tr-TR'));
  const codeRe=/\b(\d{5,}-\d{2,})\b/;
  // Tablo hücrelerini satır bazında tara; tek satıra sıkıştırılmış tabloları da destekle.
