@@ -1229,7 +1229,7 @@ return aliases[raw]?.[0]||raw;
 }
 function modelAliases(model){
 const m=String(model||'').toUpperCase().replace(/\s+/g,'');
-const map={'SV20':['SV20','V12'],'V12':['SV20','V12'],'SV22':['SV22','V15'],'V15':['SV22','V15'],'SV55':['SV55','V8','V8 CYCLONE'],'V8':['SV55','V8','V8 CYCLONE'],'SV58':['SV58','V10'],'V10':['SV58','V10'],'SV23':['SV23','GEN5','GEN 5'],'GEN5':['SV23','GEN5','GEN 5']};
+const map={'SV20':['SV20','V12'],'V12':['SV20','V12'],'SV22':['SV22','V15'],'V15':['SV22','V15'],'SV53':['SV53','V16'],'V16':['SV53','V16'],'SV55':['SV55','V8','V8 CYCLONE'],'V8':['SV55','V8','V8 CYCLONE'],'SV58':['SV58','V10'],'V10':['SV58','V10'],'SV23':['SV23','GEN5','GEN 5'],'GEN5':['SV23','GEN5','GEN 5']};
 return map[m]||[m];
 }
 function resolveConversation(question){
