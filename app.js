@@ -1256,32 +1256,93 @@ const historyText=history.map((item,i)=>'ÖNCEKİ MESAJ '+(i+1)+'\nKULLANICI: '+
 return {model,effectiveQuestion,historyText,generalStockInventory};
 }
 
-function searchRecords(question,model=''){
-const aliases=modelAliases(model);
-const synonyms={'şarj':['adaptör','güç adaptörü','şarj cihazı','charger'],'adaptör':['şarj','güç adaptörü','şarj cihazı'],'filtre':['filter','hepa','ön filtre','arka filtre'],'batarya':['pil','battery','akü'],'mor':['purple','renk'],'mavi':['blue','renk'],'kod':['parça kodu','ürün kodu','sku','part number'],'hazne':['şeffaf toz haznesi','toz haznesi','dustbin','hazne kızağı','hazne giriş vanası'],'şeffaf':['hazne','şeffaf toz haznesi','toz haznesi'],'stok':['mevcudiyet','satış durumu','stok durumu']};
-const stop=new Set(['icin','için','nedir','ne','nasıl','fark','farkı','mi','mı','mu','mü','ve','ile','bir','bu','şu','o','lazım','gerekiyor','istiyorum','sordum','model','dyson']);
-const clean=s=>String(s||'').toLocaleLowerCase('tr-TR').replace(/[.,!?;:()[\]{}]/g,' ').replace(/\s+/g,' ').trim();
-const terms=[...new Set(clean(question).split(' ').filter(t=>t.length>2&&!stop.has(t)))];
-const expanded=[...new Set(terms.flatMap(t=>[t,...(synonyms[t]||[]).map(clean)]))];
-return state.records.map(r=>{
-const title=clean(r.title),hay=clean([r.title,r.category,r.group,r.content].join(' '));let score=0;
-for(const t of expanded){if(title.includes(t))score+=t.length>5?9:5;else if(hay.includes(t))score+=t.length>5?4:2;}
-let hasModel=true;
-if(model){
-const normalizedAliases=aliases.map(a=>clean(a).toLocaleUpperCase('tr-TR'));
-const titleModel=extractDysonModel(r.title||'');
-const upperHay=hay.toLocaleUpperCase('tr-TR');
-const containsModel=normalizedAliases.some(alias=>{
-const escaped=alias.replace(/[.*+?^$\{}()|[\]\\]/g,'\\$&');
-return new RegExp('(^|[^A-Z0-9])'+escaped+'($|[^A-Z0-9])').test(upperHay);
-});
-hasModel=(!titleModel||titleModel===model)&&containsModel;
-score+=hasModel?35:-100;
+function normalizeSearchText(value){
+ return String(value||'').toLocaleLowerCase('tr-TR').normalize('NFD')
+  .replace(/[\\u0300-\\u036f]/g,'').replace(/ı/g,'i')
+  .replace(/[^a-z0-9]+/g,' ').replace(/\\s+/g,' ').trim();
 }
-if(/\b(parça kodu|parça listesi|yedek parça)\b/.test(clean(question))&&/parça|kod|part/.test(hay))score+=5;
-if(/hazne/.test(clean(question))&&/parça|kod/.test(clean(question))&&/parça adı\s*:\s*(?:şeffaf toz )?hazne/.test(hay)&&/parça kodu\s*:/.test(hay))score+=100;
-return {r,score,hasModel};
-}).filter(x=>x.score>0&&x.hasModel).sort((a,b)=>b.score-a.score).slice(0,12).map(x=>x.r);
+function editDistanceAtMostTwo(a,b){
+ if(Math.abs(a.length-b.length)>2)return 3;
+ let prev=Array.from({length:b.length+1},(_,i)=>i);
+ for(let i=1;i<=a.length;i++){
+  const cur=[i];let rowMin=i;
+  for(let j=1;j<=b.length;j++){
+   cur[j]=Math.min(cur[j-1]+1,prev[j]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));
+   rowMin=Math.min(rowMin,cur[j]);
+  }
+  if(rowMin>2)return 3;
+  prev=cur;
+ }
+ return prev[b.length];
+}
+function searchRecords(question,model=''){
+ const aliases=modelAliases(model).map(normalizeSearchText).filter(Boolean);
+ const synonymMap={
+  sarj:['adaptör','güç adaptörü','şarj cihazı','charger'],
+  adaptor:['şarj','güç adaptörü','şarj cihazı'],
+  filtre:['filter','hepa','ön filtre','arka filtre'],
+  batarya:['pil','battery','akü'],
+  mor:['purple','renk'],mavi:['blue','renk'],
+  kod:['parça kodu','ürün kodu','sku','part number'],
+  hazne:['şeffaf toz haznesi','toz haznesi','dustbin','hazne kızağı','hazne giriş vanası'],
+  seffaf:['hazne','şeffaf toz haznesi','toz haznesi'],
+  cekis:['emme gücü','emiş gücü','suction','hava akışı'],
+  sallaniyor:['gevşek','oynuyor','boşluk yapıyor','yerinden çıkıyor'],
+  catlak:['kırıldı','kırık','çatladı','hasar gördü'],
+  duruyor:['kapanıyor','kesiliyor','çalışmayı bırakıyor'],
+  isinma:['aşırı ısınıyor','ısınma','sıcaklık'],
+  koku:['yanık kokusu','kötü koku']
+ };
+ const stop=new Set(['icin','nedir','ne','nasil','fark','farki','mi','mı','mu','mü','ve','ile','bir','bu','su','o','lazim','gerekiyor','istiyorum','sordum','model','dyson','benim','bana','simdi','lutfen','acaba']);
+ const q=normalizeSearchText(question);
+ const terms=[...new Set(q.split(' ').filter(t=>t.length>2&&!stop.has(t)))];
+ const expanded=[...new Set(terms.flatMap(t=>[t,...(synonymMap[t]||[]).map(normalizeSearchText)]))];
+ const explicitCode=/\\b\\d{5,}-\\d{2,}\\b/.test(String(question||''));
+ return state.records.map(r=>{
+  const title=normalizeSearchText(r.title);
+  const hay=normalizeSearchText([r.title,r.category,r.group,r.content].join(' '));
+  const tokens=[...new Set(hay.split(' '))];
+  let score=0;
+  for(const t of expanded){
+   if(!t)continue;
+   if(title.includes(t))score+=t.length>5?12:6;
+   else if(hay.includes(t))score+=t.length>5?5:2;
+   else if(!explicitCode&&t.length>=5){
+    let best=3;
+    for(const candidate of tokens){
+     if(Math.abs(candidate.length-t.length)>2||candidate.length<4)continue;
+     const distance=editDistanceAtMostTwo(t,candidate);
+     if(distance<best)best=distance;
+     if(best===0)break;
+    }
+    if(best===1)score+=2.5;
+    else if(best===2)score+=0.8;
+   }
+  }
+  if(terms.length>=2){
+   const phrase=terms.join(' ');
+   if(title.includes(phrase))score+=18;
+   else if(hay.includes(phrase))score+=8;
+  }
+  let hasModel=true;
+  if(model){
+   const modelTokens=[...String(r.title+' '+r.content).matchAll(/\\b(?:V\\s?\\d{1,2}|SV\\s?\\d{2,3}|GEN\\s?5|(?:WP|HP|PH|BP|TP|AM|DP|HD|HS|AB|ER|RB)\\s?\\d{2,3}[A-Z]?)\\b/gi)]
+    .map(m=>normalizeSearchText(extractDysonModel(m[0])||m[0]));
+   const recordAliases=new Set(modelTokens.flatMap(x=>{
+    const compact=x.replace(/\\s+/g,'');
+    return [x,compact,...modelAliases(compact).map(normalizeSearchText)];
+   }));
+   const containsRequested=aliases.some(a=>recordAliases.has(a)||recordAliases.has(a.replace(/\\s+/g,'')));
+   const titleModel=extractDysonModel(r.title||'');
+   const genericRecord=modelTokens.length===0;
+   hasModel=genericRecord||containsRequested||(!titleModel&&recordAliases.size===0);
+   if(!hasModel)score=-100;
+   else score+=containsRequested?38:12;
+  }
+  if(/parca kodu|parca listesi|yedek parca/.test(q)&&/parca|kod|part/.test(hay))score+=5;
+  if(/hazne/.test(q)&&/parca|kod/.test(q)&&/parca adi (?:seffaf toz )?hazne/.test(hay)&&/parca kodu/.test(hay))score+=100;
+  return {r,score,hasModel};
+ }).filter(x=>x.score>0&&x.hasModel).sort((a,b)=>b.score-a.score).slice(0,16).map(x=>x.r);
 }
 
 async function interpretCustomerQuery(question,historyText,photoParts=[]){
