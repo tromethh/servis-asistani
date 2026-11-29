@@ -102,7 +102,23 @@ $('today').textContent=d.toLocaleDateString('tr-TR',{day:'2-digit',month:'long',
 
 updateClock();
 renderAIStatus();
-$('aiStatusRefresh')?.addEventListener('click',()=>{renderAIStatus();toast('Son kayıtlı istek durumu gösterildi.');});
+$('aiStatusRefresh')?.addEventListener('click',async()=>{
+ const btn=$('aiStatusRefresh');
+ if(!btn||btn.disabled)return;
+ const label=btn.textContent;
+ btn.disabled=true;
+ btn.textContent='Gerçek istek gönderiliyor…';
+ try{
+  await callAI([{text:'Bu bir sistem bağlantı testidir. Yalnızca BAĞLANTI OK yaz.'}],'Bu yalnızca sağlayıcı bağlantısını doğrulamak için kısa bir testtir. Tek satır yanıt ver.');
+  toast('Gerçek yapay zekâ isteği başarılı.');
+ }catch(error){
+  toast('Gerçek bağlantı testi başarısız: '+String(error?.message||error).slice(0,180));
+ }finally{
+  btn.disabled=false;
+  btn.textContent=label;
+  renderAIStatus();
+ }
+});
 setInterval(updateClock,15000);
 
 function cfgReady(){return !!(cfg.supabaseUrl&&cfg.supabaseAnonKey);}
