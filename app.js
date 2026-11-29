@@ -1407,6 +1407,7 @@ function detectPartType(text){
  if(/ana gövde|motor gövde|main body/.test(s))return 'ana gövde';
  if(/mavi\s+(?:renkli\s+)?hepa\s+filtre|hepa\s+filtre\s+mavi/.test(s))return 'mavi HEPA filtre';
  if(/standart\s+filtre/.test(s))return 'standart filtre';
+ if(/hazne kızağı|bin runner(?: cover)?/.test(s))return 'hazne kızağı';
  if(/toz haznesi|hazne/.test(s))return 'hazne';
  if(/filtre|hepa/.test(s))return 'filtre';
  if(/batarya|pil|battery/.test(s))return 'batarya';
@@ -1418,7 +1419,7 @@ function detectPartType(text){
  return '';
 }
 function partTypeTerms(type){
- const map={'ana gövde':['ana gövde','main body'],'hazne':['toz haznesi','hazne','dust bin'],'mavi HEPA filtre':['mavi HEPA filtre','mavi hepa','hepa filtre'],'standart filtre':['standart filtre','standard filter'],'filtre':['filtre','filter','hepa'],'batarya':['batarya','pil','battery'],'şarj adaptörü':['şarj adaptörü','şarj cihazı','charger'],'başlık':['başlık','fırça başlığı','motorhead'],'boru':['uzatma borusu','boru','wand'],'rulo':['fırça rulosu','rulo','brush bar'],'kapak':['kapak','lid']};
+ const map={'ana gövde':['ana gövde','main body'],'hazne kızağı':['hazne kızağı','bin runner','bin runner cover'],'hazne':['toz haznesi','hazne','dust bin'],'mavi HEPA filtre':['mavi HEPA filtre','mavi hepa','hepa filtre'],'standart filtre':['standart filtre','standard filter'],'filtre':['filtre','filter','hepa'],'batarya':['batarya','pil','battery'],'şarj adaptörü':['şarj adaptörü','şarj cihazı','charger'],'başlık':['başlık','fırça başlığı','motorhead'],'boru':['uzatma borusu','boru','wand'],'rulo':['fırça rulosu','rulo','brush bar'],'kapak':['kapak','lid']};
  return map[type]||[type];
 }
 function isPartCodeRecord(record){
@@ -1431,11 +1432,12 @@ function extractPartCodeFromRecord(record,type){
  const content=String(record?.content||'');
  if(!content||!type)return '';
  const normalizedType=String(type).toLocaleLowerCase('tr-TR');
+ const lines=content.split(/\r?\n/);
  if(normalizedType==='mavi hepa filtre'||normalizedType==='standart filtre'){
   const cells=content.split('|').map(x=>x.trim()).filter(Boolean);
   for(let i=0;i<cells.length-2;i++){
    if(!/^filtre$/i.test(cells[i]))continue;
-   const codeMatch=cells[i+1].match(/(\d{5,}-\d{2,})/);
+   const codeMatch=cells[i+1].match(/\b(\d{5,}-\d{2,})\b/);
    if(!codeMatch)continue;
    const description=cells[i+2]||'';
    const isBlue=/mavi|hepa/i.test(description);
@@ -1445,39 +1447,32 @@ function extractPartCodeFromRecord(record,type){
  }
  const terms=partTypeTerms(type).map(x=>String(x).toLocaleLowerCase('tr-TR'));
  const codeRe=/\b(\d{5,}-\d{2,})\b/;
- // Tablo hücrelerini satır bazında tara; tek satıra sıkıştırılmış tabloları da destekle.
- for(const line of content.split(/\r?\n/)){
+ for(const line of lines){
   const cells=line.split('|').map(x=>x.trim()).filter(Boolean);
   for(let i=0;i<cells.length;i++){
-   const label=cells[i].toLocaleLowerCase('tr-TR');
-   const isTarget=terms.some(term=>label===term||label.startsWith(term+' ')||label.startsWith(term+':')||label.startsWith(term+'-'));
+   const label=cells[i].replace(/^parça\s*adı\s*:\s*/i,'').toLocaleLowerCase('tr-TR');
+   const isTarget=terms.some(term=>label===term||label.startsWith(term+' (')||label.startsWith(term+'-')||label.startsWith(term+':'));
    if(!isTarget)continue;
    for(let j=i+1;j<Math.min(cells.length,i+4);j++){
     const match=cells[j].match(codeRe);
     if(match)return match[1];
     if(/uyumlu cihaz|açıklama|parça adı|parça kodu/i.test(cells[j]))break;
    }
+   for(let j=i-1;j>=Math.max(0,i-3);j--){
+    if(!/parça kodu/i.test(cells[j]))continue;
+    const match=cells[j].match(codeRe);
+    if(match)return match[1];
+   }
   }
-  // Düz metin / madde biçimleri.
   for(const term of terms){
-   const escaped=term.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
    const patterns=[
-    new RegExp('(?:^|[-*•]\\s*)'+escaped+'\\s*(?:\\||:|–|-)\\s*(?:parça kodu\\s*:?\\s*)?(\\d{5,}-\\d{2,})\\b','i'),
-    new RegExp('(?:parça adı\\s*:?\\s*)'+escaped+'[^\\n]{0,100}?parça kodu\\s*:?\\s*(\\d{5,}-\\d{2,})\\b','i'),
-    new RegExp('(?:^|\\n)\\s*'+escaped+'\\s*:\\s*(\\d{5,}-\\d{2,})\\b','i')
+    new RegExp('(?:^|[-*•]\\s*)'+term+'\\s*(?:\\||:|–|-)\\s*(?:parça kodu\\s*:?\\s*)?(\\d{5,}-\\d{2,})\\b','i'),
+    new RegExp('(?:parça adı\\s*:?\\s*)'+term+'[^\\n]{0,100}?parça kodu\\s*:?\\s*(\\d{5,}-\\d{2,})\\b','i'),
+    new RegExp('(?:^|\\n)\\s*'+term+'\\s*:\\s*(\\d{5,}-\\d{2,})\\b','i')
    ];
    for(const pattern of patterns){const m=line.match(pattern);if(m?.[1])return m[1];}
   }
  }
- // JSON kayıtlarında doğrudan alanlar varsa yalnızca açıkça eşleşen satırları kullan.
- try{
-  const parsed=JSON.parse(content);
-  const text=JSON.stringify(parsed);
-  for(const term of terms){
-   const m=text.match(new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'[^\\d]{0,100}(\\d{5,}-\\d{2,})','i'));
-   if(m?.[1])return m[1];
-  }
- }catch{}
  return '';
 }
 function resolvePartDetails(question,effectiveQuestion,matches){
@@ -1497,7 +1492,7 @@ function resolvePartDetails(question,effectiveQuestion,matches){
    if(model){
     const requested=modelAliases(model).map(normalizeSearchText);
     const recordModels=[...recordIdentity.matchAll(/\b(?:V\s?\d{1,2}|SV\s?\d{2,3}|GEN\s?5|(?:WP|HP|PH|BP|TP|AM|DP|HD|HS|AB|ER|RB)\s?\d{2,3}[A-Z]?)\b/gi)].map(m=>normalizeSearchText(extractDysonModel(m[0])||m[0]));
-    if(recordModels.length&&!recordModels.some(x=>requested.includes(x)||requested.includes(x.replace(/\s+/g,''))))continue;
+    if(!recordModels.length||!recordModels.some(x=>requested.includes(x)||requested.includes(x.replace(/\s+/g,''))))continue;
    }
    recordCode=extractPartCodeFromRecord(record,type);
    if(recordCode)break;
