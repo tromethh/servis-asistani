@@ -496,7 +496,7 @@ const x=s[key],label=x?labels[x.status]||['KONTROL GEREKİYOR','warn']:['HENÜZ 
 const detail=x?((x.model||name)+' · '+new Date(x.at).toLocaleString('tr-TR')+(x.error?' · '+x.error:'')):'Bu sağlayıcı henüz gerçek bir istekle doğrulanmadı.';
 return '<div class="ai-provider-row"><div><div class="ai-provider-name">'+escapeHTML(name)+'</div><div class="ai-provider-detail">'+escapeHTML(detail)+'</div><div class="ai-provider-quota">Kota kullanımı: sağlayıcıdan doğrulanmış yüzde alınamıyor</div></div><span class="ai-provider-state '+label[1]+'">'+label[0]+'</span></div>';
 }).join('');
-$('aiStatusUpdated').textContent=s.updatedAt?'Son istek kaydı: '+new Date(s.updatedAt).toLocaleString('tr-TR'):'Durum: Henüz kontrol edilmedi';
+$('aiStatusUpdated').textContent=(s.updatedAt?'Son istek kaydı: '+new Date(s.updatedAt).toLocaleString('tr-TR'):'Durum: Henüz kontrol edilmedi')+(s.lastRequestError?' · Son hata: '+s.lastRequestError:'');
 }
 async function callAI(parts,systemInstruction){
 const url=cfg.supabaseUrl.replace(/\/$/,'')+'/functions/v1/'+(cfg.aiFunction||'servis-ai-generate');
@@ -507,7 +507,13 @@ const data=await r.json().catch(()=>({}));
 if(!r.ok){saveAIProviderErrors(data.providerErrors||[]);throw new Error(data.error||data.message||`Yapay zekâ servisi yanıt vermedi (${r.status}).`);}
 const answer=String(data.text||data.answer||'').trim();if(!answer)throw new Error('Yapay zekâ boş yanıt döndürdü.');
 saveAIProviderResult(data);return answer;
-}catch(e){if(e.name==='AbortError')throw new Error('Yapay zekâ yanıt süresi aşıldı.');throw e;}
+}catch(e){
+const state=loadJSON('nova_ai_provider_status',{});
+state.lastRequestError=String(e?.message||e||'Bilinmeyen bağlantı hatası').slice(0,260);
+state.updatedAt=new Date().toISOString();saveJSON('nova_ai_provider_status',state);renderAIStatus();
+if(e.name==='AbortError')throw new Error('Yapay zekâ yanıt süresi aşıldı.');
+throw e;
+}
 finally{clearTimeout(timer);}
 }
 
