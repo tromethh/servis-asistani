@@ -1573,10 +1573,10 @@ async function runApprovedResearch(ctx){
   const official=results.filter(r=>{
    try{const u=new URL(r.url);return u.protocol==='https:'&&(u.hostname==='dyson.com.tr'||u.hostname.endsWith('.dyson.com.tr'));}catch{return false;}
   });
-  const relevanceText=String(effectiveQuestion||question||'').toLocaleLowerCase('tr-TR');
-  .replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i')
+  const normalizeResearchText=value=>String(value||'').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');
+  const relevanceTokens=[...new Set(normalizeResearchText(effectiveQuestion||question).split(/[^a-z0-9]+/).filter(t=>t.length>=4&&!['onceki','konu','takip','sorusu','hakkinda','nedir','nasil','farki','karsilastir','dyson','model','parca','kodu','stokta','misin'].includes(t)))];
   let relevant=official.filter(r=>{
-  .replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i')
+   const hay=normalizeResearchText(String(r.title||'')+' '+String(r.url||'')+' '+String(r.content||''));
    return relevanceTokens.length>0&&relevanceTokens.some(token=>hay.includes(token));
   });
   if(details.code){
