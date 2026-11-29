@@ -1368,7 +1368,17 @@ async function runGeneralResearch(ctx){
   const response=await fetch(cfg.supabaseUrl.replace(/\/$/,'')+'/functions/v1/servis-ai-general-research',{method:'POST',headers:headers({'Content-Type':'application/json'}),body:JSON.stringify({query:effectiveQuestion||question})});
   const payload=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(payload.error||'Genel arama tamamlanamadı.');
-  const results=Array.isArray(payload.results)?payload.results:[];
+  const rawResults=Array.isArray(payload.results)?payload.results:[];
+  const blocked=/\\b(porn|porno|sex|sexy|strip|striptube|webcam|camgirl|escort|hentai|xxx|adult|nude|shemale|fetish)\\b/i;
+  const queryTerms=normalizeSearchText(effectiveQuestion||question).split(' ').filter(t=>t.length>=3&&!['dyson','makine','cihaz','model','bana','lütfen','nedir','nasıl','hakkında','sorun','şimdi','acaba','var','mı'].includes(t));
+  const results=rawResults.filter(r=>{
+   const url=String(r.url||'');const title=String(r.title||'');const snippet=String(r.snippet||'');const content=String(r.content||'');
+   if(blocked.test(url+' '+title+' '+snippet+' '+content))return false;
+   try{const u=new URL(url);if(!['http:','https:'].includes(u.protocol))return false;}catch{return false;}
+   const hay=normalizeSearchText(title+' '+url+' '+snippet+' '+content);
+   return queryTerms.length===0||queryTerms.some(t=>hay.includes(t));
+  });
+
   if(!results.length){card.remove();showNoResult(bubble);return {results:[],answer:''};}
   const sourceText=results.map((r,i)=>'[GENEL İNTERNET '+(i+1)+'] '+r.title+'\n'+r.url+'\n'+String(r.content||r.snippet||'').slice(0,3500)).join('\n\n');
   const prompt='Kullanıcının sorununu aşağıdaki genel internet kaynaklarına dayanarak yanıtla. Bunları Dyson tarafından doğrulanmış gibi sunma. Önce doğrudan çözümü ver. Güvenlik riski varsa güvenli adımları belirt. Kaynaklar yetersiz veya çelişkiliyse tahmin etme. Kaynağa dayanmayan parça kodu, garanti kararı, stok veya uyumluluk iddiası üretme.\nSORU: '+(effectiveQuestion||question)+'\nMODEL: '+(model||'Belirtilmedi')+'\nBİLGİ HAZİNESİ: '+recordContext(matches).slice(0,4000)+'\nGENEL KAYNAKLAR:\n'+sourceText;
@@ -1414,95 +1424,74 @@ function partTypeTerms(type){
 function isPartCodeRecord(record){
  const category=String(record?.category||'').toLocaleLowerCase('tr-TR');
  const title=String(record?.title||'').toLocaleLowerCase('tr-TR');
- return category==='parça kodları'||/parça kodları|uyumlu parça kodları|yedek parça kodları/.test(title);
+ if(/sorucevap|soru.?cevap|çözümtakibi|cozumtakibi|geçmiş|history/.test(category))return false;
+ return /parça|yedek|aksesuar/.test(category)||/parça kodları|parça listesi|uyumlu parça kodları|yedek parça listesi/.test(title);
 }
-
 function extractPartCodeFromRecord(record,type){
  const content=String(record?.content||'');
- if(type==='mavi HEPA filtre'||type==='standart filtre'){
-  const rows=[...content.matchAll(/Filtre\s*\|\s*(\d{5,}-\d{2,})\s*\|\s*([^|\n]*)/gi)];
-  const wanted=type==='mavi HEPA filtre'?rows.find(m=>/mavi|hepa/i.test(m[2])):rows.find(m=>!/mavi|hepa/i.test(m[2]));
-  if(wanted)return wanted[1];
+ if(!content||!type)return '';
+ const normalizedType=String(type).toLocaleLowerCase('tr-TR');
+ const terms=partTypeTerms(type).map(x=>String(x).toLocaleLowerCase('tr-TR'));
+ const codeRe=/\b(\d{5,}-\d{2,})\b/;
+ // Tablo hücrelerini satır bazında tara; tek satıra sıkıştırılmış tabloları da destekle.
+ for(const line of content.split(/\r?\n/)){
+  const cells=line.split('|').map(x=>x.trim()).filter(Boolean);
+  for(let i=0;i<cells.length;i++){
+   const label=cells[i].toLocaleLowerCase('tr-TR');
+   const isTarget=terms.some(term=>label===term||label.startsWith(term+' ')||label.startsWith(term+':')||label.startsWith(term+'-'));
+   if(!isTarget)continue;
+   for(let j=i+1;j<Math.min(cells.length,i+4);j++){
+    const match=cells[j].match(codeRe);
+    if(match)return match[1];
+    if(/uyumlu cihaz|açıklama|parça adı|parça kodu/i.test(cells[j]))break;
+   }
+  }
+  // Düz metin / madde biçimleri.
+  for(const term of terms){
+   const escaped=term.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+   const patterns=[
+    new RegExp('(?:^|[-*•]\\s*)'+escaped+'\\s*(?:\\||:|–|-)\\s*(?:parça kodu\\s*:?\\s*)?(\\d{5,}-\\d{2,})\\b','i'),
+    new RegExp('(?:parça adı\\s*:?\\s*)'+escaped+'[^\\n]{0,100}?parça kodu\\s*:?\\s*(\\d{5,}-\\d{2,})\\b','i'),
+    new RegExp('(?:^|\\n)\\s*'+escaped+'\\s*:\\s*(\\d{5,}-\\d{2,})\\b','i')
+   ];
+   for(const pattern of patterns){const m=line.match(pattern);if(m?.[1])return m[1];}
+  }
  }
- const terms=partTypeTerms(type).sort((a,b)=>b.length-a.length);
- if(!terms.length)return '';
- const label=terms.join('|');
- const patterns=[
-  new RegExp('(?:^|[|\\n])\\s*(?:[-*]\\s*)?(?:parça\\s*(?:adı)?\\s*:\\s*)?(?:'+label+')\\s*(?:\\||:|–|-)\\s*(\\d{5,}-\\d{2,})\\b','i'),
-  new RegExp('(?:^|[|\\n])\\s*(?:[-*]\\s*)?(?:'+label+')\\s*[:–-]\\s*(\\d{5,}-\\d{2,})\\b','i')
- ];
- for(const pattern of patterns){const match=content.match(pattern);if(match?.[1])return match[1];}
+ // JSON kayıtlarında doğrudan alanlar varsa yalnızca açıkça eşleşen satırları kullan.
+ try{
+  const parsed=JSON.parse(content);
+  const text=JSON.stringify(parsed);
+  for(const term of terms){
+   const m=text.match(new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'[^\\d]{0,100}(\\d{5,}-\\d{2,})','i'));
+   if(m?.[1])return m[1];
+  }
+ }catch{}
  return '';
 }
 function resolvePartDetails(question,effectiveQuestion,matches){
  const q=String(question||''),context=String(effectiveQuestion||'');
  const model=extractDysonModel(q)||extractDysonModel(context)||'';
  const history=[...state.chat].slice(-30).reverse();
- const normalizeType=value=>detectPartType(String(value||''))||String(value||'').toLocaleLowerCase('tr-TR');
  const explicitType=detectPartType(q);
  const contextualFollowup=/\b(peki|bu|bunun|buna|bu parça|bu parçanın|bu konuda|aynısı|ikisi|ikisini|ikisinin|her ikisini|stok|stokta|mevcut|farkı|görevi)\b/.test(q.toLocaleLowerCase('tr-TR'));
  const unrelatedProductContext=/airblade|supersonic|airwrap|purifier|corrale|airstrait/i.test(q+' '+context);
- const recentNonVacuum=[...history].reverse().find(item=>/airblade|supersonic|airwrap|purifier|corrale|airstrait/i.test(String(item?.q||item?.effectiveQuestion||'')));
- const latestPart=(unrelatedProductContext||recentNonVacuum&&/\b(bu cihaz|bu ürün|bunun)/i.test(q))?null:history.find(item=>item&&item.partCode&&item.partType&&(!model||!item.model||extractDysonModel(item.model)===model));
+ const latestPart=(unrelatedProductContext)?null:history.find(item=>item&&item.partCode&&item.partType&&(!model||!item.model||extractDysonModel(item.model)===model));
  const contextType=detectPartType(context);
- const type=explicitType||(contextualFollowup&&latestPart?normalizeType(latestPart.partType):contextType);
- let historyCode='';
- // Açıkça parça adı soruluyorsa eski sohbet kodunu değil, güncel kayıt eşleşmesini esas al.
- if(type&&!explicitType){
-  const prior=history.find(item=>item&&item.partCode&&normalizeType(item.partType)===type&&(!model||!item.model||extractDysonModel(item.model)===model));
-  if(prior)historyCode=String(prior.partCode);
- }
+ const type=explicitType||(contextualFollowup&&latestPart?detectPartType(latestPart.partType)||latestPart.partType:contextType);
  let recordCode='';
  if(type){
   for(const record of (matches||[]).filter(isPartCodeRecord)){
+   const recordIdentity=String(record.title||'')+' '+String(record.group||'')+' '+String(record.content||'');
+   if(model){
+    const requested=modelAliases(model).map(normalizeSearchText);
+    const recordModels=[...recordIdentity.matchAll(/\b(?:V\s?\d{1,2}|SV\s?\d{2,3}|GEN\s?5|(?:WP|HP|PH|BP|TP|AM|DP|HD|HS|AB|ER|RB)\s?\d{2,3}[A-Z]?)\b/gi)].map(m=>normalizeSearchText(extractDysonModel(m[0])||m[0]));
+    if(recordModels.length&&!recordModels.some(x=>requested.includes(x)||requested.includes(x.replace(/\s+/g,''))))continue;
+   }
    recordCode=extractPartCodeFromRecord(record,type);
    if(recordCode)break;
   }
  }
- return {type:type||'',code:recordCode||historyCode,model};
-}
-
-
-function resolveMultiPartCodeList(question,matches){
- const q=String(question||'').toLocaleLowerCase('tr-TR');
- const types=[];
- if(/standart\s+filtre/.test(q))types.push('standart filtre');
- if(/mavi\s+(?:renkli\s+)?hepa\s+filtre|hepa\s+filtre\s+mavi/.test(q))types.push('mavi HEPA filtre');
- if(/toz\s+haznesi|hazne/.test(q))types.push('hazne');
- if(types.length<2)return '';
- const rows=(matches||[]).filter(isPartCodeRecord);
- const result=types.map(type=>{
-  let code='';
-  for(const record of rows){code=extractPartCodeFromRecord(record,type);if(code)break;}
-  return code?type+' · '+code:null;
- });
- return result.every(Boolean)?result.map(x=>'• '+x).join('\n'):'';
-}
-function resolveContextualFilterCodeList(question){
- const q=String(question||'').toLocaleLowerCase('tr-TR');
- const genericFilterCode=/\bfiltre\b/.test(q)&&/\b(?:parça\s*kodu|kodu|kodunu|kod\s*nedir)\b/.test(q)&&!/(standart|mavi|hepa)/.test(q);
- if(!genericFilterCode)return '';
- const prior=[...state.chat].slice(-10).reverse().find(item=>{
-  const answer=String(item?.answer||'');
-  return /standart\s+filtre/i.test(answer)&&/mavi\s+(?:renkli\s+)?hepa\s+filtre/i.test(answer);
- });
- if(!prior)return '';
- const answer=String(prior.answer||'');
- const standard=answer.match(/standart\s+filtre\s*[:·-]\s*(\d{5,}-\d{2,})/i)?.[1];
- const blue=answer.match(/mavi\s+(?:renkli\s+)?hepa\s+filtre\s*[:·-]\s*(\d{5,}-\d{2,})/i)?.[1];
- return standard&&blue?'Standart filtre · '+standard+'\nMavi HEPA filtre · '+blue:'';
-}
-function resolveFilterComparison(matches){
- for(const record of (matches||[]).filter(isPartCodeRecord)){
-  const rows=[...String(record.content||'').matchAll(/Filtre\s*\|\s*(\d{5,}-\d{2,})\s*\|\s*([^|\n]*)/gi)]
-   .map(m=>({code:m[1],description:String(m[2]||'').trim()}));
-  const blue=rows.find(x=>/mavi|hepa/i.test(x.description));
-  const standard=rows.find(x=>x!==blue&&!/hepa/i.test(x.description));
-  if(standard&&blue){
-   return 'V12 filtre kayıtlarına göre:\n\n• Standart filtre: '+standard.code+'\n• Mavi HEPA filtre: '+blue.code+'\n\nKayıtta standart filtrenin kirleticileri odaya geri sızdırmak yerine hapsettiği belirtiliyor. Mavi HEPA filtre için yalnızca mavi HEPA tanımı yer alıyor; iki filtrenin performans farkına ilişkin ek teknik bilgi kayıtlı değil.';
-  }
- }
- return '';
+ return {type:type||'',code:recordCode,model};
 }
 function addSuggestedQuestions(bubble,question,answer,model,matches,webContext=''){
  const holder=document.createElement('div');holder.className='suggested-questions';
@@ -1737,6 +1726,30 @@ async function sendQuestion(){
   const stockQuestion=/stok|stokta|mevcut|satışta|satın alınabilir|sepete ekle|haber ver/i.test(q);
   const partCodeQuestion=/\b(?:parça|yedek\s*parça|başlık|filtre|hazne|batarya|boru|adaptör|rulo)\s+(?:parça\s*)?kod\w*\b|parça\s*numarası|kodunu\b/i.test(q);
   const details=resolvePartDetails(q,context.effectiveQuestion,matches);
+  if(partCodeQuestion){
+   if(!model){
+    const answer='Doğru parça kodunu eşleştirebilmem için cihazın model kodunu (ör. SV20, SV30) yazar mısınız?';
+    setBubbleAnswer(loading,answer);
+    state.chat.push({q,answer,model:'',effectiveQuestion:context.effectiveQuestion,partType:details.type,partCode:''});
+    const saved=loadJSON('nova_chat',[]);saved.push({q,answer,model:'',effectiveQuestion:context.effectiveQuestion,partType:details.type,partCode:'',at:new Date().toISOString()});saveJSON('nova_chat',saved.slice(-30));
+    return;
+   }
+   if(!details.code){
+    const answer='Bu model ve parça için Bilgi Hazinesi’nde model uyumluluğu açıkça eşleşen bir parça kodu bulamadım. Yanlış kod vermemek için tahmin etmiyorum.';
+    setBubbleAnswer(loading,answer);loading.classList.add('no-result-card');
+    state.chat.push({q,answer,model,effectiveQuestion:context.effectiveQuestion,partType:details.type,partCode:''});
+    const saved=loadJSON('nova_chat',[]);saved.push({q,answer,model,effectiveQuestion:context.effectiveQuestion,partType:details.type,partCode:'',at:new Date().toISOString()});saveJSON('nova_chat',saved.slice(-30));
+    attachAnswerFeedback(loading,q,answer,matches[0]||null);
+    return;
+   }
+   const answer=details.type+' · '+details.code+'\\nKaynak: Bilgi Hazinesi · '+(model||'Model eşleşmesi');
+   setBubbleAnswer(loading,answer);loading.classList.add('knowledge-result');
+   state.chat.push({q,answer,model,effectiveQuestion:context.effectiveQuestion,partType:details.type,partCode:details.code});
+   const saved=loadJSON('nova_chat',[]);saved.push({q,answer,model,effectiveQuestion:context.effectiveQuestion,partType:details.type,partCode:details.code,at:new Date().toISOString()});saveJSON('nova_chat',saved.slice(-30));
+   attachAnswerFeedback(loading,q,answer,matches[0]||null);
+   if(matches[0]){const relatedBtn=document.createElement('button');relatedBtn.type='button';relatedBtn.className='related-record-link';relatedBtn.textContent='İlgili kaydı görüntüle · '+matches[0].title;relatedBtn.dataset.relatedRecord=matches[0].id;loading.append(relatedBtn);}
+   return;
+  }
   const filterComparisonIntent=/standart\s+filtre.*(?:mavi.*hepa|hepa.*mavi)|(?:mavi.*hepa|hepa.*mavi).*standart\s+filtre/i.test(q);
   const filterComparison=filterComparisonIntent?resolveFilterComparison(matches):'';
   const multiPartCodeList=partCodeQuestion?resolveMultiPartCodeList(q,matches):'';
