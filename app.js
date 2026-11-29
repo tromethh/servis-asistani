@@ -1514,20 +1514,20 @@ function addSuggestedQuestions(bubble,question,answer,model,matches,webContext='
    const prompt='Teknik servis asistanı için kullanıcının son sorusu ve cevabıyla doğrudan ilgili 3 kısa takip sorusu üret. Sorular farklı ve faydalı olsun; yeni konu açma, cevapta olmayan teknik iddia varsayma. Her biri en fazla 8 kelime olsun. Yalnızca JSON: {"questions":["...","...","..."]}.\nSORU: '+question+'\nCEVAP: '+answer+'\nMODEL: '+(model||'Belirtilmedi')+'\nBİLGİ: '+recordContext(matches||[]).slice(0,5000)+'\nWEB: '+String(webContext||'').slice(0,3000);
    const raw=await callAI([{text:prompt}],'Yalnızca geçerli JSON döndür.');
    const parsed=parseJSON(raw);
-   const questions=Array.isArray(parsed?.questions)?parsed.questions.map(x=>String(x).trim()).filter(Boolean).slice(0,3):[];
-   if(!questions.length)questions=['Bu parçanın özellikleri neler?','Uyumlu modeller hangileri?','Montajı nasıl yapılır?'];
+   const sourceTerms=new Set(normalizeSearchText(question+' '+answer+' '+(model||'')).split(' ').filter(t=>t.length>=4&&!['dyson','model','cihaz','sorun','parca','kodunu','nedir','nasil','acaba','bunun','icin','olan'].includes(t)));
+   const questions=Array.isArray(parsed?.questions)?parsed.questions.map(x=>String(x).trim()).filter(value=>{
+    if(!value.endsWith('?')||value.split(/\\s+/).length>10)return false;
+    const terms=normalizeSearchText(value).split(' ').filter(t=>t.length>=4);
+    return terms.some(t=>sourceTerms.has(t)||[...sourceTerms].some(s=>s.startsWith(t)||t.startsWith(s)));
+   }).slice(0,3):[];
    holder.querySelectorAll('.suggestion-chip').forEach(x=>x.remove());
+   if(!questions.length){holder.remove();return;}
    questions.forEach(value=>{
     const btn=document.createElement('button');btn.type='button';btn.className='suggestion-chip';btn.textContent=value;
     btn.addEventListener('click',()=>{$('question').value=value;$('question').dispatchEvent(new Event('input'));sendQuestion();});
     holder.append(btn);
    });
-  }catch{
-   ['Bu parçanın özellikleri neler?','Uyumlu modeller hangileri?','Montajı nasıl yapılır?'].forEach(value=>{
-    const btn=document.createElement('button');btn.type='button';btn.className='suggestion-chip';btn.textContent=value;
-    btn.addEventListener('click',()=>{$('question').value=value;$('question').dispatchEvent(new Event('input'));sendQuestion();});holder.append(btn);
-   });
-  }
+  }catch{holder.remove();}
  })();
 }
 async function runApprovedResearch(ctx){
