@@ -1779,7 +1779,7 @@ async function sendQuestion(){
   if(assessment.decision==='research'){
    loading.querySelector('.bubble-content')?.remove();
    if(matches.length){
-    const bankPrompt='Yalnızca Bilgi Hazinesi kayıtlarından, kullanıcının sorusuyla ilgili doğrulanabilen kısmı kısa şekilde ver. Web bilgisi kullanma ve kayıtlarda olmayan noktaları tamamlama. Bilgi eksikse bunu tek cümleyle belirt.\nSORU: '+context.effectiveQuestion+'\nKAYITLAR:\n'+recordContext(matches);
+    const bankPrompt='Yalnızca Bilgi Hazinesi kayıtlarından, kullanıcının sorusuyla ilgili doğrulanabilen kısmı kısa şekilde ver. Web bilgisi kullanma ve kayıtlarda olmayan noktaları tamamlama. Kullanıcı parça kodunu açıkça istemedikçe parça kodu yazma; hiçbir kodu benzer modelden veya tahminden üretme. Bilgi eksikse bunu tek cümleyle belirt.\nSORU: '+context.effectiveQuestion+'\nKAYITLAR:\n'+recordContext(matches);
     try{
      const bankAnswer=await callAI([...photoParts,{text:bankPrompt}],'Yalnızca Bilgi Hazinesi kayıtlarını kullanan teknik asistansın.');
      const bankCard=document.createElement('div');bankCard.className='bubble-content knowledge-result';renderAssistantText(bankCard,bankAnswer);loading.append(bankCard);
