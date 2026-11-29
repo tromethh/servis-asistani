@@ -1297,7 +1297,7 @@ function searchRecords(question,model=''){
  const q=normalizeSearchText(question);
  const terms=[...new Set(q.split(' ').filter(t=>t.length>2&&!stop.has(t)))];
  const expanded=[...new Set(terms.flatMap(t=>[t,...(synonymMap[t]||[]).map(normalizeSearchText)]))];
- const explicitCode=/\\b\\d{5,}-\\d{2,}\\b/.test(String(question||''));
+ const explicitCode=/\b\d{5,}-\d{2,}\b/.test(String(question||''));
  return state.records.map(r=>{
   const title=normalizeSearchText(r.title);
   const hay=normalizeSearchText([r.title,r.category,r.group,r.content].join(' '));
@@ -1326,7 +1326,7 @@ function searchRecords(question,model=''){
   }
   let hasModel=true;
   if(model){
-   const modelTokens=[...String(r.title+' '+r.content).matchAll(/\\b(?:V\\s?\\d{1,2}|SV\\s?\\d{2,3}|GEN\\s?5|(?:WP|HP|PH|BP|TP|AM|DP|HD|HS|AB|ER|RB)\\s?\\d{2,3}[A-Z]?)\\b/gi)]
+   const modelTokens=[...String(r.title+' '+r.content).matchAll(/\b(?:V\s?\d{1,2}|SV\s?\d{2,3}|GEN\s?5|(?:WP|HP|PH|BP|TP|AM|DP|HD|HS|AB|ER|RB)\s?\d{2,3}[A-Z]?)\b/gi)]
     .map(m=>normalizeSearchText(extractDysonModel(m[0])||m[0]));
    const recordAliases=new Set(modelTokens.flatMap(x=>{
     const compact=x.replace(/\\s+/g,'');
