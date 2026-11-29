@@ -1502,6 +1502,20 @@ function extractPartCodeFromRecord(record,type){
  }
  return '';
 }
+function recordPrimaryModelMatches(record,model){
+ if(!model)return true;
+ // Parça kodu için model, kaydın kendi başlık/grup kimliğinde bulunmalı.
+ // İçerikteki genel uyumluluk/seçenek listeleri başka modelin kodunu taşıyamaz.
+ const primary=String(record?.title||'')+' '+String(record?.group||'');
+ const tokens=[...primary.matchAll(/\b(?:V\s?\d{1,2}|SV\s?\d{2,3}|GEN\s?5|(?:WP|HP|PH|BP|TP|AM|DP|HD|HS|AB|ER|RB)\s?\d{2,3}[A-Z]?)\b/gi)].map(m=>m[0]);
+ const recordAliases=new Set(tokens.flatMap(token=>{
+  const compact=String(token).toUpperCase().replace(/\s+/g,'');
+  const canonical=extractDysonModel(token);
+  return [token,compact,canonical,...modelAliases(compact),...modelAliases(canonical)].map(normalizeSearchText);
+ }));
+ const requested=[model,...modelAliases(model)].map(normalizeSearchText);
+ return requested.some(alias=>recordAliases.has(alias)||recordAliases.has(alias.replace(/\s+/g,'')));
+}
 function resolvePartDetails(question,effectiveQuestion,matches){
  const q=String(question||''),context=String(effectiveQuestion||'');
  const model=extractDysonModel(q)||extractDysonModel(context)||'';
@@ -1515,12 +1529,7 @@ function resolvePartDetails(question,effectiveQuestion,matches){
  let recordCode='';
  if(type){
   for(const record of (matches||[]).filter(isPartCodeRecord)){
-   const recordIdentity=String(record.title||'')+' '+String(record.group||'')+' '+String(record.content||'');
-   if(model){
-    const requested=modelAliases(model).map(normalizeSearchText);
-    const recordModels=[...recordIdentity.matchAll(/\b(?:V\s?\d{1,2}|SV\s?\d{2,3}|GEN\s?5|(?:WP|HP|PH|BP|TP|AM|DP|HD|HS|AB|ER|RB)\s?\d{2,3}[A-Z]?)\b/gi)].map(m=>normalizeSearchText(extractDysonModel(m[0])||m[0]));
-    if(!recordModels.length||!recordModels.some(x=>requested.includes(x)||requested.includes(x.replace(/\s+/g,''))))continue;
-   }
+   if(model&&!recordPrimaryModelMatches(record,model))continue;
    recordCode=extractPartCodeFromRecord(record,type);
    if(recordCode)break;
   }
@@ -1747,7 +1756,7 @@ async function sendQuestion(){
   const researchQuestion=[context.effectiveQuestion,...(interpretation?.search_queries||[])].filter(Boolean).join(' | ');
   let matches=expandedRecordSearch(context.effectiveQuestion,model,interpretation);
   const partCodeIntent=/\b(?:parça|yedek\s*parça|başlık|filtre|hazne|batarya|boru|adaptör|rulo)\s+(?:parça\s*)?kod\w*\b|parça\s*numarası|kodunu\b/i.test(q);
-  if(partCodeIntent)matches=matches.filter(isPartCodeRecord);
+  if(partCodeIntent)matches=matches.filter(isPartCodeRecord).filter(record=>recordPrimaryModelMatches(record,model));
   const nonVacuumProduct=/airblade|supersonic|airwrap|purifier|corrale|airstrait/i.test(q+' '+context.effectiveQuestion);
   
   if(nonVacuumProduct&&/batarya|pil|battery/i.test(q)){
