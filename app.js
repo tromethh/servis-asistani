@@ -1857,7 +1857,9 @@ async function sendQuestion(){
   let answer='';
   if(assessment.decision==='research'){
    loading.querySelector('.bubble-content')?.remove();
-   if(matches.length){
+   // Anlık stok sorgusunda bilgi bankası özeti eski/genel yönlendirme üretebilir.
+   // Stok sonucu yalnızca resmî Dyson sayfasının canlı düğme kontrolünden verilsin.
+   if(matches.length&&!stockQuestion){
     const bankPrompt='Yalnızca Bilgi Hazinesi kayıtlarından, kullanıcının sorusuyla ilgili doğrulanabilen kısmı kısa şekilde ver. Web bilgisi kullanma ve kayıtlarda olmayan noktaları tamamlama. Kullanıcı parça kodunu açıkça istemedikçe parça kodu yazma; hiçbir kodu benzer modelden veya tahminden üretme. Bilgi eksikse bunu tek cümleyle belirt.\nSORU: '+context.effectiveQuestion+'\nKAYITLAR:\n'+recordContext(matches);
     try{
      const bankAnswer=await callAI([...photoParts,{text:bankPrompt}],'Yalnızca Bilgi Hazinesi kayıtlarını kullanan teknik asistansın.');
