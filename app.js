@@ -1595,7 +1595,7 @@ function resolveMultiPartCodeList(question,matches){
  const listIntent=/(?:kodlar|kodları|listesi|liste|tüm parçalar|hepsi|tamamı)/i.test(question);
  if(!E||!model||!listIntent)return '';
  const type=detectPartType(question);
- const result=E.resolvePartCodes(state.records||matches||[],model,type,!type,true,resolvePartVariantHint(q));
+ const result=E.resolvePartCodes(state.records||matches||[],model,type,!type,true,resolvePartVariantHint(question));
  if(result.status==='clarify'||result.status==='conflict')return result.question||'Kayıtlarda çelişki var. Cihazınızın tam ürün adını paylaşır mısınız?';
  if(result.status!=='found'&&result.status!=='found_with_conflicts')return '';
  const list=result.rows.map(row=>row.name+' · '+row.code+(type==='filtre'&&row.description?' ('+row.description.slice(0,100)+')':'')+(row.compatibilityNote?' ('+row.compatibilityNote+')':'')).join('\n');
