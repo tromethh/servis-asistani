@@ -1578,14 +1578,26 @@ function resolvePartDetails(question,effectiveQuestion,matches){
  const model=extractDysonModel(q)||extractDysonModel(context)||'';
  const history=[...state.chat].slice(-30).reverse();
  const explicitType=detectPartType(q);
+ const queryCode=q.match(/\b(\d{5,}-\d{2,})\b/)?.[1]||'';
  const contextualFollowup=/\b(peki|bu|bunun|buna|bu parça|bu parçanın|bu konuda|aynısı|ikisi|ikisini|ikisinin|her ikisini|stok|stokta|mevcut|farkı|görevi)\b/.test(q.toLocaleLowerCase('tr-TR'));
  const unrelatedProductContext=/airblade|supersonic|airwrap|purifier|corrale|airstrait/i.test(q+' '+context);
  const latestPart=(unrelatedProductContext)?null:history.find(item=>item&&item.partCode&&item.partType&&(!model||!item.model||extractDysonModel(item.model)===model));
  const contextType=detectPartType(context);
- const type=explicitType||(contextualFollowup&&latestPart?detectPartType(latestPart.partType)||latestPart.partType:contextType);
+ let type=explicitType||(contextualFollowup&&latestPart?detectPartType(latestPart.partType)||latestPart.partType:contextType);
  let recordCode='';
- if(type){
-  for(const record of (matches||[]).filter(isPartCodeRecord)){
+ const partRecords=(matches||[]).filter(isPartCodeRecord);
+ if(!type&&queryCode){
+  // Kullanıcı yalnızca parça koduyla stok sorabilir. Kodu bilgi bankasındaki
+  // aynı kayıtla eşleştirerek parça türünü çıkar; tahmin yürütme.
+  const candidates=['hazne kızağı','ana gövde','mavi HEPA filtre','standart filtre','hazne','filtre','batarya','şarj adaptörü','başlık','boru','rulo','kapak'];
+  for(const record of partRecords){
+   if(!String(record?.content||'').includes(queryCode))continue;
+   const matchedType=candidates.find(candidate=>extractPartCodeFromRecord(record,candidate)===queryCode);
+   if(matchedType){type=matchedType;recordCode=queryCode;break;}
+  }
+ }
+ if(type&&!recordCode){
+  for(const record of partRecords){
    if(model&&!recordPrimaryModelMatches(record,model))continue;
    recordCode=extractPartCodeFromRecord(record,type);
    if(recordCode)break;
