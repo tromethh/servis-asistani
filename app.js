@@ -1718,6 +1718,8 @@ async function runApprovedResearch(ctx){
    {id:'v12',q:['v12','sv20'],s:['v12 detect slim','v12','sv20']}
   ];
   const queryNorm=normalizeResearchText(effectiveQuestion||question);
+  // İki filtre rengini karşılaştıran sorularda, yalnızca renklerden birini veya filtreyi anan sayfayı yeterli kaynak sayma.
+  const isFilterColorComparison=/(mavi.*mor|mor.*mavi)/.test(queryNorm)&&/(filtre|filter)/.test(queryNorm);
   const myDysonConnectIntent=/(mydyson|uygulama|app)/.test(queryNorm)&&/(bagla|baglan|eslestir|connect|pair)/.test(queryNorm);
   let relevant=official.filter(r=>{
    let pagePath='';try{pagePath=new URL(r.url).pathname.toLowerCase();}catch{return false;}
@@ -1725,6 +1727,7 @@ async function runApprovedResearch(ctx){
    // Model belirtilmemişse genel bağlantı rehberi olan /app sayfasını esas al.
    if(myDysonConnectIntent&&!/^\/app\/?$/.test(pagePath))return false;
    const hay=normalizeResearchText(String(r.title||'')+' '+String(r.url||'')+' '+String(r.content||''));
+   if(isFilterColorComparison&&(!hay.includes('mavi')||!hay.includes('mor')||!/(filtre|filter)/.test(hay)))return false;
    const matched=conceptGroups.filter(g=>g.q.some(t=>queryNorm.includes(t))&&g.s.some(t=>hay.includes(t)));
    if(matched.length>=2)return true;
    const genericTokens=relevanceTokens.filter(t=>t.length>=4);
@@ -1785,8 +1788,9 @@ async function runApprovedResearch(ctx){
       relevant=[];
      }
     }
-    const officialAnswerLower=answer.toLocaleLowerCase('tr-TR');
-    if(['bulunamadı','yeterli bilgi yok','doğrulayamıyorum','kaynakta yer almıyor','bilgi bulunmuyor'].some(term=>officialAnswerLower.includes(term))){
+    const officialAnswerLower=normalizeResearchText(answer);
+    const officialNoAnswerSignals=['bulunamadi','yeterli bilgi yok','dogrulayamiyorum','kaynakta yer almiyor','kaynaklarda yer almiyor','yer almamaktadir','bilgi bulunmuyor','bilgi sunamiyorum','teknik aciklama sunamiyorum','aciklama sunamiyorum','resmi kaynaklarda yok','resmi kaynaklarda bulunmuyor'];
+    if(officialNoAnswerSignals.some(term=>officialAnswerLower.includes(term))){
      if(card)card.remove();
      const general=await runGeneralResearch({bubble,question,effectiveQuestion,model,matches,photoParts:ctx.photoParts||[]});
      answer=general.answer||'';
