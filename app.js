@@ -1460,7 +1460,20 @@ async function runGeneralResearch(ctx){
   if(!results.length){card.remove();showNoResult(bubble);return {results:[],answer:''};}
   const sourceText=results.map((r,i)=>'[GENEL İNTERNET '+(i+1)+'] '+r.title+'\n'+r.url+'\n'+String(r.content||r.snippet||'').slice(0,3500)).join('\n\n');
   const prompt='Kullanıcının sorununu aşağıdaki genel internet kaynaklarına dayanarak yanıtla. Bunları Dyson tarafından doğrulanmış gibi sunma. Önce doğrudan çözümü ver. Güvenlik riski varsa güvenli adımları belirt. Kaynaklar yetersiz veya çelişkiliyse tahmin etme. Kaynağa dayanmayan parça kodu, garanti kararı, stok veya uyumluluk iddiası üretme.\nSORU: '+(effectiveQuestion||question)+'\nMODEL: '+(model||'Belirtilmedi')+'\nBİLGİ HAZİNESİ: '+recordContext(matches).slice(0,4000)+'\nGENEL KAYNAKLAR:\n'+sourceText;
-  const answer=await callAI([...photoParts,{text:prompt}],'Genel internet kaynaklarını dikkatle değerlendiren teknik destek uzmanısın. Kaynakların otoritesini abartma.');
+  let answer='';
+  try{
+   answer=await callAI([...photoParts,{text:prompt}],'Genel internet kaynaklarını dikkatle değerlendiren teknik destek uzmanısın. Kaynakların otoritesini abartma.');
+  }catch(error){
+   // AI sağlayıcılarının kotası dolu olsa bile bulunan kaynakları kaybetme.
+   // Otomatik sonuç üretmek yerine kaynaklardan kısa, açık alıntı/parçalar göster.
+   const excerpts=results.slice(0,3).map((r,i)=>{
+    const excerpt=String(r.content||r.snippet||'').replace(/\\s+/g,' ').trim().slice(0,650);
+    return excerpt?'**Kaynak '+(i+1)+': '+String(r.title||'İnternet kaynağı')+'**\\n'+excerpt:'';
+   }).filter(Boolean);
+   answer=excerpts.length
+    ?'Otomatik yanıt motorları şu anda kullanılamıyor. Aşağıda bulunan kaynaklardan alınan bilgiler yer alıyor; bunlar Dyson tarafından doğrulanmış kabul edilmemelidir.\\n\\n'+excerpts.join('\\n\\n')
+    :'Genel kaynaklar bulundu ancak içerikleri güvenilir bir yanıt oluşturmak için yeterli değil.';
+  }
   body.replaceChildren();renderAssistantText(body,answer);
   results.slice(0,4).forEach(r=>{const a=document.createElement('a');a.className='general-source-link';a.href=r.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=r.title||r.url;card.append(a);});
   return {results,answer};
