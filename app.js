@@ -924,7 +924,7 @@ async function analyzeBatchFiles(){
    }else throw new Error(f.name+' desteklenmeyen dosya türünde.');
    const parsed=parseJSON(raw)||{};
     const normalized=window.DysonQuestionEngine?.unwrapRecord({
-     title:String(parsed.title||f.name.replace(/\.[^.]+$/,'')),
+     title:String(parsed.title||'image-crop'),
      category:String(parsed.category||'Genel'),
      group:String(parsed.group||'Geneli'),
      content:String(parsed.content||raw)
@@ -932,7 +932,7 @@ async function analyzeBatchFiles(){
     const assignment=normalizeNewAssignment(normalized.category||'Genel',normalized.group||'Geneli',normalized.title||f.name,normalized.content||raw);
     state.batchDrafts.push({
     fileName:f.name,
-    title:String(normalized.title||f.name.replace(/\.[^.]+$/,'')),
+    title:String(!normalized.title||normalized.title==='image-crop'?f.name.replace(/\.[^.]+$/,''):normalized.title),
     category:assignment.category,
      group:assignment.group,
     content:String(normalized.content||raw),
