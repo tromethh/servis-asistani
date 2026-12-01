@@ -1864,6 +1864,17 @@ async function sendQuestion(){
    return;
   }
   const photoParts=[];if(photo)photoParts.push(await imageForAI(photo.file));
+  // Çatlak/kırık/sallanan fiziksel parçayı yalnızca metinden teşhis etmeye çalışma.
+  // Fotoğraf olmadan önce görsel iste; yanlış parça bağlantısı veya parça kodu üretme.
+  const physicalDamageIntent=/(çatlak|çatladı|kırık|kırıldı|kop(tu|muş)|yerinden çıktı|sallanıyor|sallanma|gevşedi|gevşek|oynuyor|tut(muyor|ma)\b)/i.test(q);
+  if(physicalDamageIntent&&!photo){
+   const answer='Bu tarifle parçayı kesin olarak belirleyemem. Yanlış parça yönlendirmemek için çatlayan ve sallanan bölgenin fotoğrafını ekler misiniz? Mümkünse cihazın model kodunu da paylaşın. Parça gevşek veya yapısal olarak hasarlıysa kontrol edilene kadar cihazı kullanmayın.';
+   setBubbleAnswer(loading,answer);
+   state.chat.push({q,answer,model,effectiveQuestion:context.effectiveQuestion,partType:'fiziksel hasar · fotoğraf gerekli',partCode:''});
+   const saved=loadJSON('nova_chat',[]);saved.push({q,answer,model,effectiveQuestion:context.effectiveQuestion,partType:'fiziksel hasar · fotoğraf gerekli',partCode:'',at:new Date().toISOString()});saveJSON('nova_chat',saved.slice(-30));
+   attachAnswerFeedback(loading,q,answer,null);
+   return;
+  }
   const quickLookup=!photo&&q.trim().split(/\s+/).length<=14&&/(kod|stok|fiyat|ücret|uyumlu|parça|aksesuar|batarya|filtre|hazne|boru|esneme|çatlak|kırık|sallan|gevşek|ses|koku|çekiş|çalışmıyor|duruyor|ısın|titriyor)/i.test(q);
   const interpretation=quickLookup?null:await interpretCustomerQuery(context.effectiveQuestion,context.historyText,photoParts);
   // Yapay zekâ yorumunun tahmin ettiği model aktif modele dönüştürülmez; model yalnızca kullanıcı mesajı veya açık takip bağlamından alınır.
