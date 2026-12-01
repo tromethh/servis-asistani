@@ -240,6 +240,21 @@ function search(records,q,model,opts){
  return ranked.sort((a,b)=>b.score-a.score).slice(0,24);
 }
 
-function evidence(ranked,max){const limit=Math.max(1200,Math.min(Number(max)||9000,9000)),out=[];let used=0;(ranked||[]).filter(x=>{const r=x.record||x;return !x.history&&!negativeHistory(r);}).slice(0,7).forEach((x,i)=>{const r=unwrap(x.record||x),head="[KAYNAK "+(i+1)+"] "+(r.title||"Başlıksız")+"\nKategori: "+(r.category||"")+" / "+(r.group||"")+"\n",body=String(r.content||"").replace(/\\r\\n/g,"\n").replace(/\\n/g,"\n").trim(),n=Math.max(0,limit-used-head.length-100);if(!n)return;const block=head+(body.length>n?body.slice(0,n)+"…":body);if(used+block.length<=limit){out.push(block);used+=block.length+10;}});return out.join("\n\n---\n\n")||"İlgili doğrulanmış kayıt bulunamadı.";}
+function evidence(ranked,max){
+ const limit=Math.max(1200,Math.min(Number(max)||9000,9000)),out=[],seen=new Set();let used=0,count=0;
+ for(const x of ranked||[]){
+  const r=unwrap(x.record||x);if(x.history||negativeHistory(r))continue;
+  const body=String(r.content||"").replace(/\\r\\n/g,"\n").replace(/\\n/g,"\n").trim();
+  const signature=norm(body).slice(0,900);
+  if(signature&&seen.has(signature))continue;
+  if(signature)seen.add(signature);
+  const head="[KAYNAK "+(count+1)+"] "+(r.title||"Başlıksız")+"\nKategori: "+(r.category||"")+" / "+(r.group||"")+"\n";
+  const n=Math.max(0,limit-used-head.length-100);if(!n)break;
+  const block=head+(body.length>n?body.slice(0,n)+"…":body);
+  if(used+block.length>limit)break;
+  out.push(block);used+=block.length+10;count++;if(count>=7)break;
+ }
+ return out.join("\n\n---\n\n")||"İlgili doğrulanmış kayıt bulunamadı.";
+}
 return {normalizeText:norm,tokens:tok,extractModels:models,aliasesFor:aliases,unwrapRecord:unwrap,modelMatches:modelMatch,isHistoryRecord:history,isNegativeHistory:negativeHistory,parseQuestionAnswer:qa,isPartRecord:partRecord,parsePartCodeRows:parseRows,detectPartType:detectPartType,partRowsForType:rowsFor,productVariant:variant,resolvePartCodes:resolveParts,isExplicitContinuation:explicitContinuation,isPartCodeIntent:isPartCodeIntent,isMaintenanceIntent:isMaintenanceIntent,hasProceduralEvidence:hasProceduralEvidence,isMyDysonConnectIntent:isMyDysonConnectIntent,isRobotMappingIntent:isRobotMappingIntent,hasSetupEvidence:hasSetupEvidence,resolveConversationModel:conversationModel,searchRecords:search,buildEvidenceContext:evidence};
 });
