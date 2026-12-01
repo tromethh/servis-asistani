@@ -1708,7 +1708,7 @@ async function runApprovedResearch(ctx){
    if(matched.length>=2)return true;
    const genericTokens=relevanceTokens.filter(t=>t.length>=4);
    const matchedGeneric=genericTokens.filter(t=>hay.includes(t));
-   return matchedGeneric.length>=2 || (matchedGeneric.length>=1&&conceptGroups.some(g=>g.id==='filter'&&g.q.some(t=>queryNorm.includes(t))&&g.s.some(t=>hay.includes(t)));
+   return matchedGeneric.length>=2 || (matchedGeneric.length>=1&&conceptGroups.some(g=>g.id==='filter'&&g.q.some(t=>queryNorm.includes(t))&&g.s.some(t=>hay.includes(t))));
   });
   if(isV12FilterCareQuestion){
    // V12 filtre bakımı için yalnızca modelin sahiplik/bakım rehberi geçerli kaynaktır.
