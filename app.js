@@ -102,24 +102,7 @@ $('today').textContent=d.toLocaleDateString('tr-TR',{day:'2-digit',month:'long',
 
 updateClock();
 renderAIStatus();
-$('aiStatusRefresh')?.addEventListener('click',async()=>{
- const btn=$('aiStatusRefresh');
- if(!btn||btn.disabled)return;
- const label=btn.textContent;
- btn.disabled=true;
- btn.textContent='Gemini test ediliyor…';
- try{
-  await callAI([{text:'Bu bir sistem bağlantı testidir. Yalnızca BAĞLANTI OK yaz.'}],'Bu yalnızca sağlayıcı bağlantısını doğrulamak için kısa bir testtir. Tek satır yanıt ver.');
-  toast('Gemini gerçek istek testi başarılı.');
- }catch(error){
-  toast('Gemini testi başarısız: '+String(error?.message||error).slice(0,180));
- }finally{
-  btn.disabled=false;
-  btn.textContent=label;
-  renderAIStatus();
- }
-});
-$('aiProvidersTest')?.addEventListener('click',testBackupProviders);
+$('aiStatusRefresh')?.addEventListener('click',testAllAIProviders);
 setInterval(updateClock,15000);
 
 function cfgReady(){return !!(cfg.supabaseUrl&&cfg.supabaseAnonKey);}
@@ -506,14 +489,14 @@ state.updatedAt=new Date().toISOString();saveJSON('nova_ai_provider_status',stat
 function renderAIStatus(){
 const holder=$('aiProviderList');if(!holder)return;
 const s=loadJSON('nova_ai_provider_status',{});
-const providers=[['gemini','Google Gemini'],['cloudflare','Cloudflare Workers AI'],['groq','Groq'],['openrouter','OpenRouter']];
-const labels={ok:['SON İSTEK BAŞARILI','ok'],quota:['KOTA / HIZ SINIRI','bad'],error:['SON İSTEK HATALI','bad']};
+const providers=[['gemini','Gemini'],['cloudflare','Cloudflare'],['groq','Groq'],['openrouter','OpenRouter']];
+const labels={ok:['ÇALIŞIYOR','ok'],quota:['KOTA','bad'],error:['HATALI','bad']};
 holder.innerHTML=providers.map(([key,name])=>{
-const x=s[key],label=x?labels[x.status]||['KONTROL GEREKİYOR','warn']:['HENÜZ TEST EDİLMEDİ','unknown'];
-const detail=x?((x.model||name)+' · '+new Date(x.at).toLocaleString('tr-TR')+(x.error?' · '+x.error:'')):'Bu sağlayıcı henüz gerçek bir istekle doğrulanmadı.';
-return '<div class="ai-provider-row"><div><div class="ai-provider-name">'+escapeHTML(name)+'</div><div class="ai-provider-detail">'+escapeHTML(detail)+'</div><div class="ai-provider-quota">Kota kullanımı: sağlayıcıdan doğrulanmış yüzde alınamıyor</div></div><span class="ai-provider-state '+label[1]+'">'+label[0]+'</span></div>';
+ const x=s[key],label=x?labels[x.status]||['KONTROL','unknown']:['BEKLENİYOR','unknown'];
+ const detail=x?(x.error||x.model||name):'Henüz taranmadı';
+ return '<div class="ai-provider-chip"><span class="ai-provider-dot '+label[1]+'"></span><span class="ai-provider-name">'+name+'</span><b class="ai-provider-state '+label[1]+'">'+label[0]+'</b><small>'+escapeHTML(detail)+'</small></div>';
 }).join('');
-$('aiStatusUpdated').textContent=(s.updatedAt?'Son istek kaydı: '+new Date(s.updatedAt).toLocaleString('tr-TR'):'Durum: Henüz kontrol edilmedi')+(s.lastRequestError?' · Son hata: '+s.lastRequestError:'');
+$('aiStatusUpdated').textContent=s.updatedAt?'Son tarama · '+new Date(s.updatedAt).toLocaleString('tr-TR'):'Henüz sistem taraması yapılmadı';
 }
 async function callAI(parts,systemInstruction){
 const url=cfg.supabaseUrl.replace(/\/$/,'')+'/functions/v1/'+(cfg.aiFunction||'servis-ai-generate');
@@ -534,11 +517,11 @@ throw e;
 finally{clearTimeout(timer);}
 }
 
-async function testBackupProviders(){
- const btn=$('aiProvidersTest');if(!btn||btn.disabled)return;
- btn.disabled=true;const label=btn.textContent;btn.textContent='3 sağlayıcı test ediliyor…';
- const providers=[['cloudflare','Cloudflare Workers AI'],['groq','Groq'],['openrouter','OpenRouter']];
- const endpoint=cfg.supabaseUrl.replace(/\/$/,'')+'/functions/v1/'+(cfg.aiFunction||'servis-ai-generate');
+async function testAllAIProviders(){
+ const btn=$('aiStatusRefresh');if(!btn||btn.disabled)return;
+ btn.disabled=true;const label=btn.textContent;btn.textContent='Sistem taranıyor…';
+ const providers=[['gemini','Google Gemini'],['cloudflare','Cloudflare Workers AI'],['groq','Groq'],['openrouter','OpenRouter']];
+ const endpoint=cfg.supabaseUrl.replace(/\\/$/,'')+'/functions/v1/'+(cfg.aiFunction||'servis-ai-generate');
  const results=await Promise.all(providers.map(async([key,name])=>{
   try{
    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),45000);
@@ -549,17 +532,18 @@ async function testBackupProviders(){
    }finally{clearTimeout(timer);}
    if(!response.ok)throw new Error(data.error||data.message||'API isteği başarısız ('+response.status+').');
    const answer=String(data.text||data.answer||'').trim();if(!answer)throw new Error('Sağlayıcı boş yanıt döndürdü.');
-   return {key,name,status:'ok',model:data.model||name,error:''};
+   return {key,status:'ok',model:data.model||name,error:''};
   }catch(error){
    const message=error?.name==='AbortError'?'Test zaman aşımına uğradı.':String(error?.message||error).slice(0,220);
-   return {key,name,status:/429|quota|resource_exhausted|rate.?limit/i.test(message)?'quota':'error',model:name,error:message};
+   return {key,status:/429|quota|resource_exhausted|rate.?limit/i.test(message)?'quota':'error',model:name,error:message};
   }
  }));
  const state=loadJSON('nova_ai_provider_status',{});
  results.forEach(x=>state[x.key]={status:x.status,model:x.model,at:new Date().toISOString(),error:x.error});
- state.updatedAt=new Date().toISOString();saveJSON('nova_ai_provider_status',state);renderAIStatus();
+ state.updatedAt=new Date().toISOString();state.lastRequestError='';
+ saveJSON('nova_ai_provider_status',state);renderAIStatus();
  const ok=results.filter(x=>x.status==='ok').length;
- toast('Yedek sağlayıcı testi tamamlandı: '+ok+'/3 başarılı.');
+ toast('Sistem taraması tamamlandı: '+ok+'/4 sağlayıcı erişilebilir.');
  btn.disabled=false;btn.textContent=label;
 }
 
