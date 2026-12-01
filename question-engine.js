@@ -1,10 +1,10 @@
 (function(root,factory){const api=factory();if(typeof module!=="undefined"&&module.exports)module.exports=api;if(root)root.DysonQuestionEngine=api;})(typeof globalThis!=="undefined"?globalThis:this,function(){
 "use strict";
 const ALIASES={SV20:["SV20","V12"],V12:["V12","SV20","SV26","SV30","SV34","SV35","SV46"],SV22:["SV22","V15"],V15:["V15","SV22"],SV47:["SV47","V15S"],V15S:["V15S","SV47"],SV53:["SV53","V16"],V16:["V16","SV53"],SV55:["SV55","V8","V8 CYCLONE"],V8:["V8","SV55","V8 CYCLONE"],SV58:["SV58","V10"],V10:["V10","SV58"],SV23:["SV23","GEN5","GEN 5"],GEN5:["GEN5","GEN 5","SV23"],SV51:["SV51","V11 ADVANCED"],V11:["V11","SV51","SV14","SV15","SV17","SV28"]};
-const STOP=new Set(["ve","ile","bir","bu","su","şu","o","ne","nasıl","nasil","nedir","mi","mı","mu","mü","için","icin","bana","benim","dyson","cihaz","cihazım","cihazim","model","fark","farkı","farki","hakkında","hakkinda","lütfen","lutfen","acaba","var"]);
+const STOP=new Set(["ve","ile","bir","bu","şu","o","ne","nasıl","nasil","nedir","mi","mı","mu","mü","için","icin","bana","benim","dyson","cihaz","cihazım","cihazim","model","fark","farkı","farki","hakkında","hakkinda","lütfen","lutfen","acaba","var"]);
 const SYN={filtre:["filter","hepa","ön filtre","arka filtre","pre filter","filter cleaning","filter wash","temizlik","wash","clean"],hazne:["toz haznesi","şeffaf hazne","dust bin","dustbin"],boru:["uzatma borusu","wand","tube"],başlık:["motorhead","motorbar","fluffy","submarine","floor head"],batarya:["pil","battery"],mavi:["blue"],mor:["purple"],çatlak:["kırık","kırıldı","çatladı","hasar"],esneme:["gevşek","oynuyor","sallanıyor","boşluk"],haritalandırma:["haritalama","harita","mapping"],bağlanma:["eşleştirme","bağlama","connect","pair"],temizlik:["temizle","clean","cleaning","wash","yıka","rinse","dry"],temizle:["temizlik","clean","cleaning","wash","yıka"]};
 function norm(v){return String(v||"").replace(/\b(SV\s?\d{2,3}|V\s?\d{1,2}[A-Z]?|GEN\s?5)(?=[A-ZÇĞİÖŞÜ])/gi,"$1 ").toLocaleLowerCase("tr-TR").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/ı/g,"i").replace(/[^a-z0-9]+/g," ").replace(/\s+/g," ").trim();}
-const STEM={filtresi:"filtre",filtreyi:"filtre",filtrenin:"filtre",filtreler:"filtre",filtreleri:"filtre",haznesi:"hazne",hazneyi:"hazne",haznenin:"hazne",basligi:"baslik",basligini:"baslik",basliklari:"baslik",bataryasi:"batarya",bataryayi:"batarya",parcasi:"parca",parcanin:"parca",kodlari:"kod",kodunu:"kod",kodu:"kod",temizlenir:"temizlik",temizlenmesi:"temizlik",temizligi:"temizlik",temizligini:"temizlik",temizleme:"temizlik",temizlemek:"temizlik",yikanir:"yika",yikama:"yika",yikayin:"yika",garantisi:"garanti",garantinin:"garanti",motorunda:"motor",motoru:"motor",ucretli:"ucret",tamiri:"tamir",tamirini:"tamir",uygulamasini:"uygulama",uygulamasi:"uygulama",baglayabilirim:"bagla",baglanir:"bagla",baglanmiyor:"bagla",haritalandirilir:"haritalandirma",haritalama:"haritalandirma",haritalandirmak:"haritalandirma"};
+const STEM={filtresi:"filtre",filtreyi:"filtre",filtrenin:"filtre",filtreler:"filtre",filtreleri:"filtre",haznesi:"hazne",hazneyi:"hazne",haznenin:"hazne",basligi:"baslik",basligini:"baslik",basliklari:"baslik",bataryasi:"batarya",bataryayi:"batarya",parcasi:"parca",parcanin:"parca",kodlari:"kod",kodunu:"kod",kodu:"kod",temizlenir:"temizlik",temizlenmelidir:"temizlik",temizlenmeli:"temizlik",temizlenmesi:"temizlik",temizligi:"temizlik",temizligini:"temizlik",temizleme:"temizlik",temizlemek:"temizlik",yikanir:"yika",yikanmali:"yika",yikanmalidir:"yika",yikanarak:"yika",yikanip:"yika",yikama:"yika",yikayin:"yika",garantisi:"garanti",garantinin:"garanti",motorunda:"motor",motoru:"motor",ucretli:"ucret",tamiri:"tamir",tamirini:"tamir",uygulamasini:"uygulama",uygulamasi:"uygulama",baglayabilirim:"bagla",baglanir:"bagla",baglanmiyor:"bagla",kurutulmalidir:"kurut",kurutulmali:"kurut",kurutulmasi:"kurut",kurutun:"kurut",kurutulup:"kurut",haritalandirilir:"haritalandirma",haritalama:"haritalandirma",haritalandirmak:"haritalandirma"};
 function tok(v){return norm(v).split(" ").map(t=>STEM[t]||t).filter(t=>t.length>1&&!STOP.has(t));}
 function models(v){const s=String(v||"").toLocaleUpperCase("tr-TR"),out=[],re=/(?:^|[^A-Z0-9])(SV\s?\d{2,3}|V\s?\d{1,2}[A-Z]?|GEN\s?5|(?:WP|HP|PH|BP|TP|AM|DP|HD|HS|AB|ER|RB)\s?\d{2,3}[A-Z]?)(?=$|[^A-Z0-9])/g;let m;while((m=re.exec(s))!==null){const x=m[1].replace(/\s+/g,"");if(!out.includes(x))out.push(x);} (s.match(/(?:SV\d{2,3}|V\d{1,2}[A-Z]?|GEN5)(?=[A-ZÇĞİÖŞÜ])/g)||[]).forEach(x=>{if(!out.includes(x))out.push(x);});return out;}
 function aliases(m){const k=String(m||"").toUpperCase().replace(/\s+/g,"");return [...new Set((ALIASES[k]||[k]).concat([k]).map(norm).filter(Boolean))];}
@@ -100,6 +100,13 @@ function resolveParts(records,model,type,all,allowConflicts,variantHint){
  return {status:conflicts.length?"found_with_conflicts":"found",rows:[...uniq.values()],question:"",conflicts};
 }
 
+function isMaintenanceIntent(q){return /temiz|yika|wash|clean|bakim|kurut|rinse|replace|degistir|maintenance/.test(norm(q));}
+function hasProceduralEvidence(records,q){
+ const text=norm((records||[]).map(item=>{const r=unwrap(item.record||item);return String(r.content||"");}).join(" "));
+ const action=/temiz|yika|wash|clean|kurut|dry|rinse|cikar|remove|tak|install|degistir|replace/.test(text);
+ const detail=/ayda|hafta|gun|saat|hour|soguk|\bsu\b|water|oda sicakligi|room temperature|\b24\b|roller|adim|step|deterjan|liquid|sivi/.test(text);
+ return action&&detail;
+}
 function isPartCodeIntent(q){const raw=String(q||"");const s=norm(raw);return /\b(kod|kodu|kodlari|numara|numarasi|sku|part code|part number)\b/.test(s)||/parca listesi|yedek parca|aksesuar listesi/.test(s)||/\b\d{5,}-\d{2,}\b/.test(raw);}
 function explicitContinuation(q){const s=norm(q);return /^(peki|ya|bunun|buna|ondan|stok|stokta|mevcut|var mi|hangisi|ikisi|her ikisi)\b/.test(s)||/^(bu cihaz|bu model|bu parca|bu konuda|onceki sorum|az onceki)\b/.test(s);}
 function conversationModel(q,h){const e=models(q);if(e.length)return e[0];if(!explicitContinuation(q)||!Array.isArray(h))return "";for(let i=h.length-1;i>=0;i--){const x=h[i]||{},m=models(x.model||x.effectiveQuestion||x.q||"");if(m.length)return m[0];}return "";}
@@ -141,11 +148,16 @@ function search(records,q,model,opts){
   if(model)score+=modelMatch(r,model,true)?22:-18;
   if(opts.partOnly)score+=partRecord(r)?8:-100;
   if(hist)score-=35;
+  if(isMaintenanceIntent(q)&&!isPartCodeIntent(q)){
+   const careHits=["temizlik","temizle","yika","kurut","wash","clean","cleaning","dry","rinse","ayda","soguk","su","saat","24"].filter(t=>contentTokens.has(t)).length;
+   if(partRecord(r))score-=18;
+   if(careHits>=2)score+=26;
+  }
   if(matched||score>0)ranked.push({record:r,score,matched,history:hist});
  });
  return ranked.sort((a,b)=>b.score-a.score).slice(0,24);
 }
 
 function evidence(ranked,max){const limit=Math.max(1200,Math.min(Number(max)||9000,9000)),out=[];let used=0;(ranked||[]).filter(x=>{const r=x.record||x;return !x.history&&!negativeHistory(r);}).slice(0,7).forEach((x,i)=>{const r=unwrap(x.record||x),head="[KAYNAK "+(i+1)+"] "+(r.title||"Başlıksız")+"\nKategori: "+(r.category||"")+" / "+(r.group||"")+"\n",body=String(r.content||"").replace(/\\r\\n/g,"\n").replace(/\\n/g,"\n").trim(),n=Math.max(0,limit-used-head.length-100);if(!n)return;const block=head+(body.length>n?body.slice(0,n)+"…":body);if(used+block.length<=limit){out.push(block);used+=block.length+10;}});return out.join("\n\n---\n\n")||"İlgili doğrulanmış kayıt bulunamadı.";}
-return {normalizeText:norm,tokens:tok,extractModels:models,aliasesFor:aliases,unwrapRecord:unwrap,modelMatches:modelMatch,isHistoryRecord:history,isNegativeHistory:negativeHistory,parseQuestionAnswer:qa,isPartRecord:partRecord,parsePartCodeRows:parseRows,detectPartType:detectPartType,partRowsForType:rowsFor,productVariant:variant,resolvePartCodes:resolveParts,isExplicitContinuation:explicitContinuation,isPartCodeIntent:isPartCodeIntent,resolveConversationModel:conversationModel,searchRecords:search,buildEvidenceContext:evidence};
+return {normalizeText:norm,tokens:tok,extractModels:models,aliasesFor:aliases,unwrapRecord:unwrap,modelMatches:modelMatch,isHistoryRecord:history,isNegativeHistory:negativeHistory,parseQuestionAnswer:qa,isPartRecord:partRecord,parsePartCodeRows:parseRows,detectPartType:detectPartType,partRowsForType:rowsFor,productVariant:variant,resolvePartCodes:resolveParts,isExplicitContinuation:explicitContinuation,isPartCodeIntent:isPartCodeIntent,isMaintenanceIntent:isMaintenanceIntent,hasProceduralEvidence:hasProceduralEvidence,resolveConversationModel:conversationModel,searchRecords:search,buildEvidenceContext:evidence};
 });
