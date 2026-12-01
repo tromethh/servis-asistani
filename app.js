@@ -1655,6 +1655,8 @@ async function runApprovedResearch(ctx){
   }
  }
  const partCodeIntent=/parça\s*kodu|yedek\s*parça\s*kodu|kodunu|parça numarası/i.test(question);
+ // Araştırma sorgusu kendi kapsamındaki V12 bakım bayrağını kullanmalı.
+ const isV12FilterCareQuestion=/(v12|sv20|sv30|sv46)/i.test([question,currentText].join(' '))&&/(filtre|filter)/i.test([question,currentText].join(' '))&&/(temiz|yika|bakim|wash)/i.test([question,currentText].join(' '));
  // V12 filtre bakımında bilgi bankasından çıkarılan parça kodu araştırma sorgusuna eklenmemeli;
  // aksi hâlde Edge Function yalnızca kodu içeren sayfaları tutup sahiplik rehberini eler.
  const query=currentText+(details.type?' | PARÇA TÜRÜ: '+details.type:'')+(!isV12FilterCareQuestion&&details.code?' | PARÇA KODU: '+details.code:'');
