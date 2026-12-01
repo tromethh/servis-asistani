@@ -521,7 +521,7 @@ const controller=new AbortController();const timer=setTimeout(()=>controller.abo
 try{
 const r=await fetch(url,{method:'POST',headers:headers({'Content-Type':'application/json'}),body:JSON.stringify({action:'generate',parts,systemInstruction,model:'auto'}),signal:controller.signal});
 const data=await r.json().catch(()=>({}));
-if(!r.ok){saveAIProviderErrors(data.providerErrors||[]);throw new Error(data.error||data.message||`Yapay zekâ servisi yanıt vermedi (${r.status}).`);}
+if(!r.ok){saveAIProviderErrors(data.providerErrors||[]);const base=data.error||data.message||`Yapay zekâ servisi yanıt vermedi (${r.status}).`;const providerDetail=Array.isArray(data.providerErrors)&&data.providerErrors.length?' Sağlayıcı ayrıntıları: '+data.providerErrors.join(' | '):'';throw new Error(String(base)+providerDetail);}
 const answer=String(data.text||data.answer||'').trim();if(!answer)throw new Error('Yapay zekâ boş yanıt döndürdü.');
 saveAIProviderResult(data);return answer;
 }catch(e){
