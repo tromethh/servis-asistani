@@ -1,0 +1,102 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const E = require("../question-engine.js");
+
+const records = [
+  {
+    id: "v12", category: "Yedek Parça ve Aksesuar",
+    group: "SV20/SV26/SV30/SV34/SV35/SV46",
+    title: "V12 Parça Listesi ve Açıklamaları",
+    content: "V12 (SV20/SV26/SV30/SV34/SV35/SV46)\n- Filtre | 971517-01 | Kirleticileri hapseder\n- Filtre | 972126-02 | Mavi renkli HEPA filtre\n- Hazne | 965272-01 | Şeffaf toz haznesi\n- Lazer Slim Fluffy | 972522-02 | Başlık\n- Motorbar | 972182-02 | Motorlu başlık\n- Submarine Başlık | 974690-02 | Yalnızca (SV46 modeli için uyumludur)"
+  },
+  {
+    id: "v8", category: "Parça Kodları", group: "V8 Cyclone (SV55)",
+    title: "V8 Cyclone (SV55) Parça Kodları",
+    content: "Motorbar | 975289-01 | Motorlu başlık\nFiltre (Gri) | 975288-01 | Arka filtre\nFiltre (Mavi) | 975288-02 | Arka filtre\nÖn Filtre (Mor) | 975286-01 | Ön filtre\nÖn Filtre (Mavi) | 975286-02 | Ön filtre\nHazne | 975440-01 | Hazne"
+  },
+  {
+    id: "v10", category: "Parça Kodları", group: "V10 Konical (SV55)",
+    title: "V10 Konical (SV55) Parça Kodları",
+    content: "Konik Motorhead | 975813-01 | Başlık\nFiltre | 975288-02 | Arka filtre\nHazne | 975440-02 | Hazne"
+  },
+  {
+    id: "history", category: "SoruCevapGecmisi", group: "Soru-Cevap",
+    title: "Mavi mor filtre farkı",
+    content: "{\"question\":\"Mavi mor filtre farkı\",\"answer\":\"FS Desteği Alınması Gerekli. Bilgi bankasında bu soruyu doğrulayacak yeterli kayıt bulunamadı.\"}"
+  },
+  {
+    id: "ocr", category: "Genel", group: "Geneli", title: "image-crop",
+    content: "{\"title\":\"Kablosuz Süpürge Ana Gövde Servis Süreci ve SKU Rehberi\",\"category\":\"Süreçler\",\"group\":\"Ana Gövde Servis Süreci\",\"content\":\"Ana gövde gönderim karar matrisi. Garanti var ise ücretsiz gönderim; garanti yeni bitmişse SPV; garanti yoksa ücretli RTB.\"}"
+  }
+];
+
+test("Turkish text normalization preserves searchable words", () => {
+  assert.equal(E.normalizeText("Çalışmıyor, Şeffaf Hazne"), "calismiyor seffaf hazne");
+});
+test("compact model code is recognized", () => {
+  assert.equal(E.extractModels("SV55HAZNE")[0], "SV55");
+});
+test("V12 part table parses exact hazne code", () => {
+  assert.ok(E.parsePartCodeRows(records[0]).some(r => r.name === "Hazne" && r.code === "965272-01"));
+});
+test("V12 head list retains SV46-only restriction", () => {
+  const result = E.resolvePartCodes(records, "V12", "başlık", false);
+  assert.ok(result.rows.some(r => r.code === "974690-02" && r.compatibilityNote === "yalnızca SV46 uyumlu"));
+});
+test("V12 hazne lookup returns 965272-01", () => {
+  const result = E.resolvePartCodes(records, "V12", "hazne", false);
+  assert.equal(result.status, "found");
+  assert.deepEqual(result.rows.map(r => r.code), ["965272-01"]);
+});
+test("SV55 hazne lookup asks which product variant", () => {
+  const result = E.resolvePartCodes(records, "SV55", "hazne", false);
+  assert.equal(result.status, "clarify");
+  assert.match(result.question, /V8 Cyclone/);
+  assert.match(result.question, /V10 Konical/);
+});
+test("generic mavi/mor comparison does not inherit an earlier V12 model", () => {
+  assert.equal(E.resolveConversationModel("Mavi ve mor filtre arasındaki fark nedir", [
+    { q: "V12 filtresi nasıl temizlenir?", model: "V12" }
+  ]), "");
+});
+test("explicit short stock follow-up inherits the active model", () => {
+  assert.equal(E.resolveConversationModel("Stok?", [
+    { q: "V12 hazne kodu", model: "V12" }
+  ]), "V12");
+});
+test("negative generated Q&A history is recognized and excluded from evidence", () => {
+  assert.equal(E.isNegativeHistory(records[3]), true);
+  const evidence = E.buildEvidenceContext(E.searchRecords(records, "mavi mor filtre", "", {}), 5000);
+  assert.doesNotMatch(evidence, /FS Desteği/);
+});
+test("the V8 record containing both colors outranks the V12 blue-only record", () => {
+  assert.equal(E.searchRecords(records, "mavi ve mor filtre farkı", "", {})[0].record.id, "v8");
+});
+test("nested OCR JSON metadata is unwrapped", () => {
+  const r = E.unwrapRecord(records[4]);
+  assert.equal(r.title, "Kablosuz Süpürge Ana Gövde Servis Süreci ve SKU Rehberi");
+  assert.equal(r.category, "Süreçler");
+  assert.equal(r.group, "Ana Gövde Servis Süreci");
+});
+test("nested OCR record is searchable by its real subject", () => {
+  assert.equal(E.searchRecords(records, "ana gövde gönderim süreci", "", {})[0].record.id, "ocr");
+});
+test("parser supports label-first, code-first and inline code formats", () => {
+  const r = { category: "Parça Listesi", title: "Format test", content:
+    "- Parça Adı: Hazne | Parça Kodu: 967363-01 | Şeffaf hazne\n" +
+    "- 975374-01: Kapak Beyaz\n" +
+    "- Hazne (Parça Kodu: 968778-01): Toz haznesi"
+  };
+  const parsed = E.parsePartCodeRows(r);
+  assert.ok(parsed.some(x => x.name === "Hazne" && x.code === "967363-01"));
+  assert.ok(parsed.some(x => x.name === "Kapak Beyaz" && x.code === "975374-01"));
+  assert.ok(parsed.some(x => x.name === "Hazne" && x.code === "968778-01"));
+});
+test("evidence prompt stays within the configured context budget", () => {
+  const long = Array.from({length: 30}, (_,i) => ({
+    id: "r"+i, category: "Teknik Özellikler", group: "Geneli",
+    title: "Teknik kayıt "+i, content: "Teknik açıklama ".repeat(800)
+  }));
+  const evidence = E.buildEvidenceContext(E.searchRecords(long, "teknik açıklama", "", {}), 7000);
+  assert.ok(evidence.length <= 7000);
+});
