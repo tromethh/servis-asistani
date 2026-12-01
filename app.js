@@ -1298,7 +1298,7 @@ const recentProductSwitch=[...history].reverse().find(x=>/airblade|supersonic|ai
 const continuingNonVacuum=!switchesProduct&&!!recentProductSwitch&&/\b(bu cihaz|bu ürün|bunun|bu model)/i.test(question);
 
 const contextualPhrase=/\b(bu konuda|aynı konuda|bununla ilgili|bu parçanın|bu parçayla|bu cihazla|bu modelde|ikisi|ikisini|ikisinin|her ikisi|her ikisini)\b/.test(question.toLocaleLowerCase('tr-TR'));
-const troubleshootingFollowup=/^(bağlanmıyor|bağlanamıyor|bağlanamıyorum|çalışmıyor|olmuyor|hata veriyor|ne yapmalıyım|nasıl çözerim)[?.!\s]*$/i.test(question.trim());
+const troubleshootingFollowup=/\b(bağlanmıyor|bağlanamıyor|bağlanamıyorum|çalışmıyor|olmuyor|hata veriyor|ne yapmalıyım|nasıl çözerim)\b/i.test(question.trim());
 const shortFollowup=!generalStockInventory&&history.length>0&&(contextualPhrase||troubleshootingFollowup||(
 question.trim().split(/\s+/).length<=8&&(
 /^(peki|ya|hangisi|bunun|buna|bu|şu|gen\s?5|için|ondan|aynısı|farkı|nasıl|neden|stok|stokta|stoklarda|mevcut|satılıyor|satışta|var mı|bulunuyor mu|kaç para|ne kadar|nerede|uyar mı|uyumlu mu)\b/i.test(question.trim())||
@@ -1899,6 +1899,9 @@ async function sendQuestion(){
    // Stok sonucu yalnızca resmî Dyson sayfasının canlı düğme kontrolünden verilsin.
    // Bilgi Hazinesi değerlendirmesi araştırma kararı verdiyse, zayıf eşleşen kayıtları cevap gibi göstermeyiz.
    await runApprovedResearch({bubble:loading,question:q,effectiveQuestion:researchQuestion,model,matches,photoParts});
+   // Araştırma yanıtları da konuşma geçmişine eklenmeli; aksi hâlde takip soruları önceki konuyu kaybeder.
+   const researchAnswer=loading.textContent||'';
+   state.chat.push({q,answer:researchAnswer,model,effectiveQuestion:context.effectiveQuestion,partType:details.type,partCode:details.code||''});
    if(!loading.querySelector('.research-complete')&&!loading.querySelector('.general-source-card')&&!loading.querySelector('.no-result-card'))showNoResult(loading);
   }else{
    const prompt='MÜŞTERİ İHTİYACI: '+JSON.stringify(interpretation||{})+'\nKULLANICI SORUSU:\n'+context.effectiveQuestion+'\nAKTİF MODEL: '+(model||'Belirtilmedi')+'\nÖNCEKİ KONUŞMA:\n'+(context.historyText||'Yok')+'\nBİLGİ HAZİNESİ KAYITLARI:\n'+recordContext(matches)+'\n\nYANIT STİLİ: Kullanıcının ne istediğini bağlamdan anla. Kod soruyorsa yalnızca doğru parça adı ve kodunu öne çıkar. Stok soruyorsa stok tahmini yapma. İlk cümlede doğrudan cevap ver. Gereksiz giriş yapma. Basit soruya kısa, açıklama veya karşılaştırma isteyen soruya yeterli ayrıntıda yanıt ver. Sadece kayıtların desteklediği bilgiyi aktar.';
