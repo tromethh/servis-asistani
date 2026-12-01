@@ -163,7 +163,7 @@ function hasSetupEvidence(records,q){
   return items.some(text=>{
    const specific=/(spot scrub|360 vis nav|airwrap|supersonic|\bv\d{1,2}\b|robot supurge)/.test(text);
    if(specific&&!explicitDevice)return false;
-   return /(mydyson|uygulama)/.test(text)&&/(pair|eslestir|bagla|connect|cihaz ekle|add product|seri numara|qr)/.test(text);
+   return /(mydyson|uygulama)/.test(text)&&/(pair|eslestir|connect|cihaz ekle|urun ekle|add product|baglan|baglay)/.test(text);
   });
  }
  if(isRobotMappingIntent(q))return items.some(text=>/(harita|mapping|mapped|map)/.test(text)&&/(olustur|baslat|haritalandir|scan|lidar|mapping|map)/.test(text));
