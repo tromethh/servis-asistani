@@ -2073,7 +2073,8 @@ async function sendQuestion(){
    attachAnswerFeedback(loading,q,answer,null);
    return;
   }
-  const quickLookup=!photo&&q.trim().split(/\s+/).length<=14&&(!!window.DysonQuestionEngine?.isPartCodeIntent(q)||/stok|stock|fiyat|price|uyumlu|compatible/i.test(q)||(/mavi.*mor|mor.*mavi/i.test(q)&&/filtre|filter/i.test(q)));
+  const engine=window.DysonQuestionEngine;
+  const quickLookup=!photo&&q.trim().split(/\s+/).length<=14&&(!!engine?.isPartCodeIntent(q)||!!engine?.isMyDysonConnectIntent(q)||!!engine?.isRobotMappingIntent(q)||/stok|stock|fiyat|price|uyumlu|compatible/i.test(q)||(/mavi.*mor|mor.*mavi/i.test(q)&&/filtre|filter/i.test(q)));
   const interpretation=quickLookup?null:await interpretCustomerQuery(context.effectiveQuestion,context.historyText,photoParts);
   // Yapay zekâ yorumunun tahmin ettiği model aktif modele dönüştürülmez; model yalnızca kullanıcı mesajı veya açık takip bağlamından alınır.
   const researchQuestion=[context.effectiveQuestion,...(interpretation?.search_queries||[])].filter(Boolean).join(' | ');
