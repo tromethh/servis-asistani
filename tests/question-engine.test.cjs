@@ -93,6 +93,12 @@ test("explicit short stock follow-up inherits the active model", () => {
     { q: "V12 hazne kodu", model: "V12" }
   ]), "V12");
 });
+test("uploaded FS Q&A in Sorulan Sorular remains factual knowledge", () => {
+  const fs = { id:"rec_fs_1", category:"Sorulan Sorular", group:"Soru-Cevap", title:"FS V12 hazne contası", content:"SORU: V12 hazne contası çıktı. YANIT: Garanti sürecini kontrol edin." };
+  const generated = { id:"nova_q_1", category:"Sorulan Sorular", group:"Soru-Cevap", title:"V12 hazne kodu", content:"SORU: V12 hazne kodu? YANIT: 965272-01" };
+  assert.equal(E.isHistoryRecord(fs), false);
+  assert.equal(E.isHistoryRecord(generated), true);
+});
 test("negative generated Q&A history is recognized and excluded from evidence", () => {
   assert.equal(E.isNegativeHistory(records[3]), true);
   const evidence = E.buildEvidenceContext(E.searchRecords(records, "mavi mor filtre", "", {}), 5000);
