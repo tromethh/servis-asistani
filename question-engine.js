@@ -37,7 +37,7 @@ function parseRows(r){
  const x=unwrap(r),c=String(x.content||""),out=[];
  const cleanDescription=s=>String(s||"").replace(/^\s*[|:;,–-]+\s*/,"").replace(/^\s*(?:açıklama|description)\s*:\s*/i,"").replace(/[|]+$/,"").trim();
  const add=(n,k,d)=>{n=cleanName(n);d=cleanDescription(d);if(n&&k&&!/^(model|parça adı|parça kodu|uyumlu cihazlar|açıklama|tablo başlığı)$/i.test(n))out.push({name:n,code:k,description:d,recordId:x.id||"",recordTitle:x.title||""});};
- const lines=c.replace(/\r\n/g,"\n").replace(/\n/g,"\n").split(/\r?\n/);
+ const lines=c.replace(/\r\n/g,"\n").replace(/\\n/g,"\n").replace(/\r/g,"\n").split(/\n/);
  let pendingName="",pendingCode="",pendingDesc="";
  const flush=()=>{if(pendingName&&pendingCode)add(pendingName,pendingCode,pendingDesc);pendingName="";pendingCode="";pendingDesc="";};
  for(const line of lines){
