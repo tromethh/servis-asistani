@@ -4,6 +4,8 @@ on:
     branches: [main, repair/question-engine-overhaul]
     paths:
       - "question-engine.js"
+      - "app.js"
+      - "index.html"
       - "tests/**"
       - ".github/workflows/question-engine-tests.yml"
   pull_request:
