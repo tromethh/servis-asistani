@@ -157,16 +157,23 @@ function resolveParts(records,model,type,all,allowConflicts,variantHint){
 function isMyDysonConnectIntent(q){const s=norm(q);return /(mydyson|uygulama|app)/.test(s)&&/(bagla|baglan|eslestir|connect|pair)/.test(s);}
 function isRobotMappingIntent(q){const s=norm(q);return /(robot|360 vis nav|spot scrub)/.test(s)&&/(harita|harital|mapping|map)/.test(s);}
 function hasSetupEvidence(records,q){
- const items=(records||[]).map(item=>{const r=unwrap(item.record||item);return norm(String(r.title||"")+" "+String(r.group||"")+" "+String(r.content||""));});
+ const entries=(records||[]).map(item=>unwrap(item.record||item));
  if(isMyDysonConnectIntent(q)){
   const query=norm(q),explicitDevice=/(spot scrub|360 vis nav|airwrap|supersonic|\bv\d{1,2}\b|gen5)/.test(query);
-  return items.some(text=>{
-   const specific=/(spot scrub|360 vis nav|airwrap|supersonic|\bv\d{1,2}\b|robot supurge)/.test(text);
+  return entries.some(r=>{
+   const identity=norm(String(r.title||"")+" "+String(r.group||""));
+   const text=norm(identity+" "+String(r.content||""));
+   const specific=/(spot scrub|360 vis nav|airwrap|supersonic|\bv\d{1,2}\b|robot supurge)/.test(identity);
+   if(!/dyson|mydyson/.test(identity)&&!explicitDevice)return false;
    if(specific&&!explicitDevice)return false;
-   return /(mydyson|uygulama)/.test(text)&&/(pair|eslestir|connect|cihaz ekle|urun ekle|add product|baglan|baglay)/.test(text);
+   return /(mydyson|uygulama)/.test(text)&&/(pair|eslestir|connect|cihaz ekle|urun ekle|add product|baglan(?!ti)|baglay)/.test(text);
   });
  }
- if(isRobotMappingIntent(q))return items.some(text=>/(harita|mapping|mapped|map)/.test(text)&&/(olustur|baslat|haritalandir|scan|lidar|mapping|map)/.test(text));
+ if(isRobotMappingIntent(q))return entries.some(r=>{
+  const identity=norm(String(r.title||"")+" "+String(r.group||""));
+  const text=norm(identity+" "+String(r.content||""));
+  return /dyson/.test(identity)&&/(harita|mapping|mapped|map)/.test(text)&&/(olustur|baslat|haritalandir|scan|lidar|mapping|map)/.test(text);
+ });
  return false;
 }
 function isMaintenanceIntent(q){return /temiz|yika|wash|clean|bakim|kurut|rinse|replace|degistir|maintenance/.test(norm(q));}
