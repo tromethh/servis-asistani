@@ -158,7 +158,14 @@ function isMyDysonConnectIntent(q){const s=norm(q);return /(mydyson|uygulama|app
 function isRobotMappingIntent(q){const s=norm(q);return /(robot|360 vis nav|spot scrub)/.test(s)&&/(harita|harital|mapping|map)/.test(s);}
 function hasSetupEvidence(records,q){
  const items=(records||[]).map(item=>{const r=unwrap(item.record||item);return norm(String(r.title||"")+" "+String(r.group||"")+" "+String(r.content||""));});
- if(isMyDysonConnectIntent(q))return items.some(text=>/(mydyson|uygulama)/.test(text)&&/(bluetooth|wifi|pair|eslestir|bagla|connect|seri numara|qr)/.test(text));
+ if(isMyDysonConnectIntent(q)){
+  const query=norm(q),explicitDevice=/(spot scrub|360 vis nav|airwrap|supersonic|\bv\d{1,2}\b|gen5)/.test(query);
+  return items.some(text=>{
+   const specific=/(spot scrub|360 vis nav|airwrap|supersonic|\bv\d{1,2}\b|robot supurge)/.test(text);
+   if(specific&&!explicitDevice)return false;
+   return /(mydyson|uygulama)/.test(text)&&/(pair|eslestir|bagla|connect|cihaz ekle|add product|seri numara|qr)/.test(text);
+  });
+ }
  if(isRobotMappingIntent(q))return items.some(text=>/(harita|mapping|mapped|map)/.test(text)&&/(olustur|baslat|haritalandir|scan|lidar|mapping|map)/.test(text));
  return false;
 }
