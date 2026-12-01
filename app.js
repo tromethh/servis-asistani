@@ -1387,16 +1387,59 @@ function editDistanceAtMostTwo(a,b){
  }
  return prev[b.length];
 }
+async function interpretCustomerQuery(question,historyText,photoParts=[]){
+ const prompt=[
+  'Müşterinin sorusuna CEVAP VERME. Yalnızca bilgi bankasında doğru kayıtları bulmak için sorguyu anlamlandır.',
+  'Günlük müşteri dili, yazım hataları, eksik cümleler, parça için kullanılan farklı isimler ve FS dokümanlarındaki teknik adlar arasında eşleştirme yap.',
+  'Gerekirse Türkçe teknik terim, yaygın müşteri ifadesi ve İngilizce Dyson terimi için ayrı arama sorguları üret.',
+  'Model veya servis kodunu kullanıcı mesajında/açık konuşma bağlamında yoksa ASLA tahmin etme. Parça kodu, fiyat, stok veya garanti sonucu üretme.',
+  'En fazla 5 kısa search_queries üret. Her sorgu tek bir anlamlı arama ifadesi olsun; aynı şeyi tekrarlama.',
+  'component: kullanıcının tarif ettiği parça. issue: şikâyet veya işlem. intent: kısa niyet etiketi.',
+  'Yalnızca geçerli JSON döndür: {"search_queries":["..."],"component":"...","issue":"...","intent":"..."}',
+  'KULLANICI SORUSU: '+String(question||''),
+  'ÖNCEKİ KONUŞMA BAĞLAMI: '+String(historyText||'Yok')
+ ].join('\n');
+ try{
+  const raw=await callAI([...(photoParts||[]),{text:prompt}],'Sen Dyson teknik destek için semantik arama sorgusu hazırlayan bir uzmansın. Soruyu cevaplama; yalnızca JSON döndür.');
+  const parsed=parseJSON(raw)||{};
+  let queries=Array.isArray(parsed.search_queries)?parsed.search_queries:(typeof parsed.search_queries==='string'?parsed.search_queries.split(/[\n;]+/):[]);
+  const E=window.DysonQuestionEngine,seen=new Set();
+  queries=queries.map(x=>String(x||'').trim()).filter(x=>{
+   if(!x||x.length>150)return false;
+   const key=E?.normalizeText(x)||x.toLowerCase();
+   if(seen.has(key))return false;seen.add(key);return true;
+  }).slice(0,5);
+  return {search_queries:queries,component:String(parsed.component||'').slice(0,100),issue:String(parsed.issue||'').slice(0,120),intent:String(parsed.intent||'general').slice(0,40)};
+ }catch(error){
+  // Sorgu yorumlama servisi kullanılamasa bile özgün soru ile arama devam eder.
+  return {search_queries:[],component:'',issue:'',intent:'general',interpretationError:String(error?.message||error||'').slice(0,160)};
+ }
+}
 function searchRecords(question,model=''){
  const E=window.DysonQuestionEngine;
  if(!E||!Array.isArray(state.records))return [];
  return E.searchRecords(state.records,question,model||'',{}).map(item=>item.record);
 }
 function expandedRecordSearch(question,model,interpretation){
- const queries=[question,...(interpretation?.search_queries||[]),interpretation?.component,interpretation?.issue].filter(Boolean);
- const ranked=new Map();
- for(const query of queries)for(const record of searchRecords(String(query),model))if(!ranked.has(record.id))ranked.set(record.id,record);
- return [...ranked.values()].slice(0,18);
+ const E=window.DysonQuestionEngine;
+ if(!E||!Array.isArray(state.records))return searchRecords(question,model).slice(0,18);
+ const componentIssue=[interpretation?.component,interpretation?.issue].filter(Boolean).join(' ');
+ const raw=[question,...(interpretation?.search_queries||[]),componentIssue].filter(Boolean);
+ const seenQueries=new Set(),queries=raw.filter(q=>{const key=E.normalizeText(String(q));if(!key||seenQueries.has(key))return false;seenQueries.add(key);return true;}).slice(0,7);
+ const fused=new Map();
+ queries.forEach((query,queryIndex)=>{
+  const results=E.searchRecords(state.records,String(query),model||'',{});
+  results.slice(0,18).forEach((item,rank)=>{
+   const record=item.record,id=String(record.id||record.title||'');
+   if(!id)return;
+   const current=fused.get(id)||{record,rankFusion:0,hits:0,bestScore:0};
+   current.rankFusion+=(queryIndex===0?1:1.2)/(50+rank+1);
+   current.hits++;
+   current.bestScore=Math.max(current.bestScore,Number(item.score)||0);
+   fused.set(id,current);
+  });
+ });
+ return [...fused.values()].sort((a,b)=>b.rankFusion-a.rankFusion||b.hits-a.hits||b.bestScore-a.bestScore).slice(0,18).map(x=>x.record);
 }
 function showNoResult(bubble){
  const box=document.createElement('section');box.className='no-result-card';
@@ -2029,7 +2072,7 @@ async function sendQuestion(){
    attachAnswerFeedback(loading,q,answer,null);
    return;
   }
-  const quickLookup=!photo&&q.trim().split(/\s+/).length<=14&&/(kod|stok|fiyat|ücret|uyumlu|parça|aksesuar|batarya|filtre|hazne|boru|esneme|çatlak|kırık|sallan|gevşek|ses|koku|çekiş|çalışmıyor|duruyor|ısın|titriyor)/i.test(q);
+  const quickLookup=!photo&&q.trim().split(/\s+/).length<=14&&(!!window.DysonQuestionEngine?.isPartCodeIntent(q)||/stok|stock|fiyat|price|uyumlu|compatible/i.test(q)||(/mavi.*mor|mor.*mavi/i.test(q)&&/filtre|filter/i.test(q)));
   const interpretation=quickLookup?null:await interpretCustomerQuery(context.effectiveQuestion,context.historyText,photoParts);
   // Yapay zekâ yorumunun tahmin ettiği model aktif modele dönüştürülmez; model yalnızca kullanıcı mesajı veya açık takip bağlamından alınır.
   const researchQuestion=[context.effectiveQuestion,...(interpretation?.search_queries||[])].filter(Boolean).join(' | ');
