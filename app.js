@@ -2156,16 +2156,7 @@ async function sendQuestion(){
   const contextualFilterCodeList=resolveContextualFilterCodeList(q);
   const directPartMatch=partCodeQuestion&&!!details.code;
   // V12 filtre bakım talimatı parça-kodu kaydından cevaplanamaz; resmî bakım rehberi zorunlu.
-  const v12FilterCareQuestion=/(v12|sv20|sv30|sv46)/i.test([q,context.effectiveQuestion,model||''].join(' '))&&/(filtre|filter)/i.test([q,context.effectiveQuestion].join(' '))&&/(temiz|yika|bakim|wash)/i.test([q,context.effectiveQuestion].join(' '));
-  const paidRepairQuestion=/(garanti(?:si|süresi)?\s*(?:bit|dol)|ücretli\s*(?:tamir|onarım)|motor.{0,45}arıza|arıza.{0,45}motor)/i.test(q+' '+(context.effectiveQuestion||''));
-  const robotMappingQuestion=/(robot|360\s*eye|vis\s*nav)/i.test(q+' '+(context.effectiveQuestion||''))&&/(harita|haritalandır|haritaland|harita çıkar|map)/i.test(q+' '+(context.effectiveQuestion||''));
-  const assessment=robotMappingQuestion
-   ? {decision:'research',reason:'Robot süpürgede haritalandırma adımları model ve uygulamaya göre değişebilir; model sorup durmak yerine Dyson Türkiye resmî kaynakları otomatik araştırılmalı.'}
-   : paidRepairQuestion
-   ? {decision:'clarify',reason:'Ücretli servis koşulları ve fiyatı doğrulanmış değil; önce model bilgisi gerekli.'}
-   : v12FilterCareQuestion
-   ? {decision:'research',reason:'V12 filtre bakımı için parça kodu kaydı yeterli değildir; Dyson Türkiye model bakım rehberi zorunludur.'}
-   : stockQuestion||partCodeQuestion&&!details.code&&!multiPartCodeList
+  const assessment=stockQuestion||partCodeQuestion&&!details.code&&!multiPartCodeList
    ? {decision:'research',reason:'Parça kodu veya anlık stok bilgisi dış kaynaklardan doğrulanmalı.'}
    : directPartMatch
     ? {decision:'answer',reason:'Bilgi Hazinesi içinde aynı parçaya ait parça kodu bulundu.'}
@@ -2175,13 +2166,9 @@ async function sendQuestion(){
      ? {decision:'answer',reason:'İki filtre de aynı modelin parça listesinde bulundu.'}
      : !matches.length
       ? {decision:'research',reason:'Bilgi Hazinesi’nde eşleşen kayıt yok; önce Dyson Türkiye, sonuç yetersizse genel internet araştırılmalı.'}
-     : await assessKnowledge(context.effectiveQuestion,model,matches,context.historyText,photoParts);
+      : await assessKnowledge(context.effectiveQuestion,model,matches,context.historyText,photoParts);
   if(assessment.decision==='clarify'){
    let answer=assessment.clarifying_question||'Doğru yönlendirebilmem için cihazın tam modelini paylaşır mısınız?';
-   const warrantyRepairQuestion=/garanti|ücretli|tamir|onarım|servis|motor.{0,45}arıza|arıza.{0,45}motor/i.test((context.effectiveQuestion||'')+' '+q);
-   if(warrantyRepairQuestion){
-    answer='Garanti süresi bittiyse ücretli onarım için servis değerlendirmesi gerekebilir. Motor arızasının kesin nedeni ve varsa onarım ücreti, cihaz incelendikten sonra netleşir. Doğru yönlendirebilmem için cihaz modeliniz nedir?';
-   }
    setBubbleAnswer(loading,answer);state.chat.push({q,answer,model,effectiveQuestion:context.effectiveQuestion});return;
   }
   let answer='';
