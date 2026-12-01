@@ -252,3 +252,44 @@ test("app routes missing part codes into research instead of returning early", (
   assert.match(app, /buildEvidenceContext\(factual,7600\)/);
   assert.match(app, /resolvePartCodes\(state\.records/);
 });
+
+
+test("OCR-prefixed and truncated JSON is unwrapped with a warning", () => {
+  const r = {
+    id:"ocr-truncated", category:"Genel", group:"Geneli", title:"image-crop",
+    content:'BİRLİKTE ANALİZ EDİLEN FOTOĞRAFLAR: image-crop.jpg\n{\n "title":"Ana Gövede Servis Süreci",\n "category":"Süreçler",\n "group":"Ana Gövede Servis Süreci",\n "content":"Ana Gövede gönderim matrisi. Garanti varsa ücretsiz gönderim; garanti yeni bittiyse SPV.'
+  };
+  const unwrapped = E.unwrapRecord(r);
+  assert.equal(unwrapped.title,"Ana Gövede Servis Süreci");
+  assert.equal(unwrapped.category,"Süreçler");
+  assert.equal(unwrapped.group,"Ana Gövede Servis Süreci");
+  assert.match(unwrapped.content,/ücretsiz gönderim/);
+  assert.equal(unwrapped.contentTruncated,true);
+  assert.equal(E.normalizeText("Ana Gövede"),"ana govde");
+  const evidence = E.buildEvidenceContext([{record:unwrapped,score:90}],3000);
+  assert.match(evidence,/OCR metni kesilmiş/i);
+});
+
+test("maintenance evidence must come from one matching model record", () => {
+  const actionOnly = {id:"v12-action",category:"Bakım",group:"V12",title:"V12 Filtre Temizliği",content:"Filtreyi yıkayın."};
+  const unrelatedDetail = {id:"nurovi-detail",category:"Kullanım",group:"Geneli",title:"Nurovi Kurutma Talimatı",content:"Parçayı 24 saat oda sıcaklığında kurutun."};
+  assert.equal(E.hasProceduralEvidence([actionOnly,unrelatedDetail],"V12 filtresi nasıl temizlenir"),false);
+  assert.equal(E.hasProceduralEvidence([unrelatedDetail],"V12 filtresi nasıl temizlenir"),false);
+  const complete = {id:"v12-complete",category:"Bakım",group:"V12",title:"V12 Filtre Bakım Rehberi",content:"Filtreyi ayda bir duru soğuk suyla yıkayın. 24 saat oda sıcaklığında kurutun."};
+  assert.equal(E.hasProceduralEvidence([complete],"V12 filtresi nasıl temizlenir"),true);
+});
+
+test("model-specific maintenance retrieval excludes model-less third-party records", () => {
+  const nurovi = {id:"nurovi",category:"Kullanım Kılavuzu",group:"Geneli",title:"Nurovi R2 Wash+Dry",content:"Filtreyi soğuk suyla yıkayın ve 24 saat kurutun."};
+  const v12 = {id:"v12-care",category:"Bakım",group:"V12",title:"V12 Filtre Bakım Rehberi",content:"V12 filtresini soğuk suyla yıkayın ve 24 saat kurutun."};
+  const results = E.searchRecords([nurovi,v12],"V12 filtresi nasıl temizlenir","V12",{});
+  assert.deepEqual(results.map(x=>x.record.id),["v12-care"]);
+});
+
+test("repeated V8 source records with the same valid code set are not marked conflicting", () => {
+  const a = {id:"v8a",category:"Parça Kodları",group:"V8 Cyclone (SV55)",title:"V8 Cyclone (SV55) Parça Kodları",content:"Hazne | 975440-01 | Toz haznesi\nHazne | 975440-03 | Toz haznesi"};
+  const b = {id:"v8b",category:"Parça Kodları",group:"V8 Cyclone (SV55)",title:"V8 Cyclone (SV55) Parça Listesi",content:"Hazne | 975440-01 | Toz haznesi\nHazne | 975440-03 | Toz haznesi"};
+  const result = E.resolvePartCodes([a,b],"SV55","hazne",false,false,"cyclone");
+  assert.equal(result.status,"found");
+  assert.deepEqual(result.rows.map(x=>x.code).sort(),["975440-01","975440-03"]);
+});

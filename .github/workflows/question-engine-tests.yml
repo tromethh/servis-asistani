@@ -1,7 +1,7 @@
 name: Question engine regression tests
 on:
   push:
-    branches: [main, repair/question-engine-overhaul, repair/semantic-retrieval-final]
+    branches: [main, repair/question-engine-overhaul, repair/semantic-retrieval-final, repair/retrieval-reliability-2026-12-01]
     paths:
       - "question-engine.js"
       - "app.js"

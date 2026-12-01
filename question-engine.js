@@ -3,12 +3,54 @@
 const ALIASES={SV20:["SV20","V12"],V12:["V12","SV20","SV26","SV30","SV34","SV35","SV46"],SV22:["SV22","V15"],V15:["V15","SV22"],SV47:["SV47","V15S"],V15S:["V15S","SV47"],SV53:["SV53","V16"],V16:["V16","SV53"],SV55:["SV55","V8","V8 CYCLONE"],V8:["V8","SV55","V8 CYCLONE"],SV58:["SV58","V10"],V10:["V10","SV58"],SV23:["SV23","GEN5","GEN 5"],GEN5:["GEN5","GEN 5","SV23"],SV51:["SV51","V11 ADVANCED"],V11:["V11","SV51","SV14","SV15","SV17","SV28"]};
 const STOP=new Set(["ve","ile","bir","bu","şu","o","ne","nasıl","nasil","nedir","mi","mı","mu","mü","için","icin","bana","benim","dyson","cihaz","cihazım","cihazim","model","fark","farkı","farki","hakkında","hakkinda","lütfen","lutfen","acaba","var"]);
 const SYN={filtre:["filter","hepa","ön filtre","arka filtre","pre filter","filter cleaning","filter wash","temizlik","wash","clean"],hazne:["toz haznesi","şeffaf hazne","dust bin","dustbin"],boru:["uzatma borusu","wand","tube"],başlık:["motorhead","motorbar","fluffy","submarine","floor head"],batarya:["pil","battery"],mavi:["blue"],mor:["purple"],çatlak:["kırık","kırıldı","çatladı","hasar"],esneme:["gevşek","oynuyor","sallanıyor","boşluk"],haritalandırma:["haritalama","harita","mapping"],bağlanma:["eşleştirme","bağlama","connect","pair"],temizlik:["temizle","clean","cleaning","wash","yıka","rinse","dry"],temizle:["temizlik","clean","cleaning","wash","yıka"]};
-function norm(v){return String(v||"").replace(/\b(SV\s?\d{2,3}|V\s?\d{1,2}[A-Z]?|GEN\s?5)(?=[A-ZÇĞİÖŞÜ])/gi,"$1 ").toLocaleLowerCase("tr-TR").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/ı/g,"i").replace(/\blaser\b/g,"lazer").replace(/\bfilters?\b/g,"filtre").replace(/[^a-z0-9]+/g," ").replace(/\s+/g," ").trim();}
+function norm(v){return String(v||"").replace(/\b(SV\s?\d{2,3}|V\s?\d{1,2}[A-Z]?|GEN\s?5)(?=[A-ZÇĞİÖŞÜ])/gi,"$1 ").toLocaleLowerCase("tr-TR").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/ı/g,"i").replace(/\bgovede\b/g,"govde").replace(/\bstoktu\b/g,"stokta").replace(/\blaser\b/g,"lazer").replace(/\bfilters?\b/g,"filtre").replace(/[^a-z0-9]+/g," ").replace(/\s+/g," ").trim();}
 const STEM={filtresi:"filtre",filtreyi:"filtre",filtrenin:"filtre",filtreler:"filtre",filtreleri:"filtre",haznesi:"hazne",hazneyi:"hazne",haznenin:"hazne",basligi:"baslik",basligini:"baslik",basliklari:"baslik",bataryasi:"batarya",bataryayi:"batarya",parcasi:"parca",parcanin:"parca",kodlari:"kod",kodunu:"kod",kodu:"kod",temizlenir:"temizlik",temizlenmelidir:"temizlik",temizlenmeli:"temizlik",temizlenmesi:"temizlik",temizligi:"temizlik",temizligini:"temizlik",temizleme:"temizlik",temizlemek:"temizlik",yikanir:"yika",yikanmali:"yika",yikanmalidir:"yika",yikanarak:"yika",yikanip:"yika",yikama:"yika",yikayin:"yika",garantisi:"garanti",garantinin:"garanti",motorunda:"motor",motoru:"motor",ucretli:"ucret",tamiri:"tamir",tamirini:"tamir",uygulamasini:"uygulama",uygulamasi:"uygulama",baglayabilirim:"bagla",baglanir:"bagla",baglanmiyor:"bagla",kurutulmalidir:"kurut",kurutulmali:"kurut",kurutulmasi:"kurut",kurutun:"kurut",kurutulup:"kurut",gonderimlerinde:"gonderim",gonderiminde:"gonderim",gonderimleri:"gonderim",gonderimi:"gonderim",gonderilmesi:"gonderim",gonderilir:"gonderim",sureci:"surec",surecleri:"surec",haritalandirilir:"haritalandirma",haritalama:"haritalandirma",haritalandirmak:"haritalandirma"};
 function tok(v){return norm(v).split(" ").map(t=>STEM[t]||t).filter(t=>t.length>1&&!STOP.has(t));}
 function models(v){const s=String(v||"").toLocaleUpperCase("tr-TR"),out=[],re=/(?:^|[^A-Z0-9])(SV\s?\d{2,3}|V\s?\d{1,2}[A-Z]?|GEN\s?5|(?:WP|HP|PH|BP|TP|AM|DP|HD|HS|AB|ER|RB)\s?\d{2,3}[A-Z]?)(?=$|[^A-Z0-9])/g;let m;while((m=re.exec(s))!==null){const x=m[1].replace(/\s+/g,"");if(!out.includes(x))out.push(x);} (s.match(/(?:SV\d{2,3}|V\d{1,2}[A-Z]?|GEN5)(?=[A-ZÇĞİÖŞÜ])/g)||[]).forEach(x=>{if(!out.includes(x))out.push(x);});return out;}
 function aliases(m){const k=String(m||"").toUpperCase().replace(/\s+/g,"");return [...new Set((ALIASES[k]||[k]).concat([k]).map(norm).filter(Boolean))];}
-function unwrap(r){const o=Object.assign({},r||{});let c=String(o.content||"");for(let i=0;i<3;i++){try{const p=JSON.parse(c);if(typeof p==="string"){c=p;continue;}if(p&&typeof p==="object"){if(p.title&&(!o.title||/^image[-_ ]?crop|^img[_-]/i.test(o.title)))o.title=p.title;if(p.category&&(!o.category||o.category==="Genel"))o.category=p.category;if(p.group&&(!o.group||o.group==="Geneli"))o.group=p.group;if(typeof p.content==="string"){c=p.content;continue;}}}catch{}break;}o.content=c;return o;}
+function extractEmbeddedJson(text){
+ const source=String(text||""),start=source.indexOf("{");
+ if(start<0)return null;
+ const lastBrace=source.lastIndexOf("}"),truncated=lastBrace<start;
+ const block=source.slice(start,truncated?source.length:lastBrace+1);
+ const field=name=>{
+  const match=block.match(new RegExp('"'+name+'"\\s*:\\s*"([^"]*)"'));
+  return match?match[1]:"";
+ };
+ const key=block.indexOf('"content"');
+ if(key<0)return null;
+ const colon=block.indexOf(":",key),valueStart=block.indexOf('"',colon+1);
+ if(valueStart<0)return null;
+ let body="";
+ if(truncated)body=block.slice(valueStart+1);
+ else{
+  const close=block.lastIndexOf('"',block.length-2);
+  body=close>valueStart?block.slice(valueStart+1,close):block.slice(valueStart+1);
+ }
+ body=body.replace(/\\n/g,"\n").replace(/\\"/g,'"').replace(/\\\\/g,"\\");
+ return {title:field("title"),category:field("category"),group:field("group"),content:body,_truncated:truncated};
+}
+function unwrap(r){
+ const o=Object.assign({},r||{}),raw=String(o.content||"");
+ let c=raw;
+ for(let i=0;i<3;i++){
+  let p=null;
+  try{p=JSON.parse(c);}catch{p=extractEmbeddedJson(c);}
+  if(typeof p==="string"){c=p;continue;}
+  if(p&&typeof p==="object"&&typeof p.content==="string"){
+   if(p.title&&(!o.title||/^image[-_ ]?crop|^img[_-]/i.test(o.title)))o.title=String(p.title);
+   if(p.category&&(!o.category||o.category==="Genel"))o.category=String(p.category);
+   if(p.group&&(!o.group||o.group==="Geneli"))o.group=String(p.group);
+   if(p._truncated)o.contentTruncated=true;
+   c=p.content;
+   continue;
+  }
+  break;
+ }
+ o.rawContent=raw;
+ o.content=c;
+ return o;
+}
 function modelMatch(r,m,strict){
  const x=unwrap(r),identity=norm(String(x.title||"")+" "+String(x.group||""));
  if(/\b(nurovi|roborock|dreame|ecovacs|shark|irobot|roomba|xiaomi|eufy|tineco)\b/.test(identity)&&!identity.includes("dyson"))return false;
@@ -139,11 +181,26 @@ function resolveParts(records,model,type,all,allowConflicts,variantHint){
   return name;
  };
  const byName=new Map();
- c.forEach(x=>x.rows.forEach(r=>{const k=rowIdentity(r);if(!byName.has(k))byName.set(k,{name:r.name,codes:new Map()});const entry=byName.get(k),m=entry.codes;if(!m.has(r.code))m.set(r.code,new Set());m.get(r.code).add(x.r.id||x.r.title);}));
+ c.forEach(x=>{
+  const recordId=String(x.r.id||x.r.title||"");
+  const perRecord=new Map();
+  x.rows.forEach(r=>{
+   const key=rowIdentity(r);
+   if(!perRecord.has(key))perRecord.set(key,{name:r.name,codes:new Set()});
+   perRecord.get(key).codes.add(r.code);
+  });
+  perRecord.forEach((entry,key)=>{
+   if(!byName.has(key))byName.set(key,{name:entry.name,records:new Map()});
+   byName.get(key).records.set(recordId,entry.codes);
+  });
+ });
  const conflicts=[];
  for(const [key,entry] of byName.entries()){
-  const codes=entry.codes,ids=new Set();codes.forEach(set=>set.forEach(id=>ids.add(id)));
-  if(codes.size>1&&ids.size>1)conflicts.push({name:entry.name,key,codes:[...codes.keys()]});
+  const signatures=new Set([...entry.records.values()].map(codes=>[...codes].sort().join("|")));
+  if(signatures.size>1){
+   const codes=[...new Set([...entry.records.values()].flatMap(set=>[...set]))];
+   conflicts.push({name:entry.name,key,codes});
+  }
  }
  if(conflicts.length&&!allowConflicts){
   const first=conflicts[0];
@@ -180,10 +237,16 @@ function hasSetupEvidence(records,q){
 }
 function isMaintenanceIntent(q){return /temiz|yika|wash|clean|bakim|kurut|rinse|replace|degistir|maintenance/.test(norm(q));}
 function hasProceduralEvidence(records,q){
- const text=norm((records||[]).map(item=>{const r=unwrap(item.record||item);return String(r.content||"");}).join(" "));
- const action=/temiz|yika|wash|clean|kurut|dry|rinse|cikar|remove|tak|install|degistir|replace/.test(text);
- const detail=/ayda|hafta|gun|saat|hour|soguk|\bsu\b|water|oda sicakligi|room temperature|\b24\b|roller|adim|step|deterjan|liquid|sivi/.test(text);
- return action&&detail;
+ const requested=models(String(q||""))[0]||"";
+ return (records||[]).some(item=>{
+  const r=unwrap(item.record||item);
+  if(history(r)||negativeHistory(r))return false;
+  if(requested&&!modelMatch(r,requested,true))return false;
+  const text=norm(String(r.content||""));
+  const action=/temiz|yika|wash|clean|kurut|dry|rinse|cikar|remove|tak|install|degistir|replace/.test(text);
+  const detail=/ayda|hafta|gun|saat|hour|soguk|su|water|oda sicakligi|room temperature|\b24\b|roller|adim|step|deterjan|liquid|sivi/.test(text);
+  return action&&detail;
+ });
 }
 function isPartCodeIntent(q){const raw=String(q||"");const s=norm(raw);return /\b(kod|kodu|kodlari|numara|numarasi|sku|part code|part number)\b/.test(s)||/parca listesi|yedek parca|aksesuar listesi/.test(s)||/\b\d{5,}-\d{2,}\b/.test(raw);}
 function explicitContinuation(q){const s=norm(q);return /^(peki|ya|bunun|buna|ondan|stok|stokta|mevcut|var mi|hangisi|ikisi|her ikisi)\b/.test(s)||/^(bu cihaz|bu model|bu parca|bu konuda|onceki sorum|az onceki)\b/.test(s);}
@@ -198,6 +261,7 @@ function search(records,q,model,opts){
   terms.forEach(t=>{if(hay.has(t))df.set(t,(df.get(t)||0)+1);});
  });
  const ranked=[],qnorm=norm(q);
+ const strictModelIntent=!!model&&(isPartCodeIntent(q)||isMaintenanceIntent(q));
  const asksMotorGeneral=/\bmotor\b/.test(qnorm)&&!/motorbar|motorhead/.test(qnorm);
  pool.forEach(r=>{
   const identity=norm(String(r.title||"")+" "+String(r.group||""));
@@ -206,7 +270,8 @@ function search(records,q,model,opts){
   if(negativeHistory(r)||(hist&&!opts.includeHistory))return;
   const primaryModels=models(String(r.title||"")+" "+String(r.group||""));
   if(model&&!modelMatch(r,model,false))return;
-  if(model&&primaryModels.length&&!modelMatch(r,model,true))return;
+  if(model&&strictModelIntent&&!modelMatch(r,model,true))return;
+  if(model&&!strictModelIntent&&primaryModels.length&&!modelMatch(r,model,true))return;
   const titleTokens=new Set(tok(r.title)),groupTokens=new Set(tok(r.group)),contentTokens=new Set(tok(r.content));
   const qdata=hist?qa(r):null,questionTokens=new Set(tok(qdata?.question||""));
   if(asksMotorGeneral&&/motorbar|motorhead/.test(norm(String(r.title||"")+" "+String(r.group||""))))return;
@@ -253,7 +318,7 @@ function evidence(ranked,max){
   const signature=norm(body).slice(0,900);
   if(signature&&seen.has(signature))continue;
   if(signature)seen.add(signature);
-  const head="[KAYNAK "+(count+1)+"] "+(r.title||"Başlıksız")+"\nKategori: "+(r.category||"")+" / "+(r.group||"")+"\n";
+  const head="[KAYNAK "+(count+1)+"] "+(r.title||"Başlıksız")+"\nKategori: "+(r.category||"")+" / "+(r.group||"")+(r.contentTruncated?"\nKAYNAK UYARISI: OCR metni kesilmiş; eksik kısımlardan çıkarım yapma.":"")+"\n";
   const n=Math.max(0,limit-used-head.length-100);if(!n)break;
   const block=head+(body.length>n?body.slice(0,n)+"…":body);
   if(used+block.length>limit)break;
