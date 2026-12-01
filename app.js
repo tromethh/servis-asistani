@@ -1445,6 +1445,17 @@ function showNoResult(bubble){
  const box=document.createElement('section');box.className='no-result-card';
  const label=document.createElement('strong');label.textContent='SONUÇ YOK';box.append(label);bubble.append(box);
 }
+function sanitizeGeneralResearchAnswer(answer,sourceText){
+ let safe=String(answer||'');
+ const source=String(sourceText||'');
+ const sourceDigits=source.replace(/\\D/g,'');
+ const phonePattern=/(?<!\\d)(?:\\+?90[\\s().-]*)?0?[\\s().-]*(?:444[\\s().-]*\\d{3}[\\s().-]*\\d{3}|(?:850|2\\d{2}|3\\d{2}|4\\d{2}|5\\d{2})[\\s().-]*\\d{3}[\\s().-]*\\d{2}[\\s().-]*\\d{2})(?!\\d)/g;
+ safe=safe.replace(phonePattern,match=>sourceDigits.includes(match.replace(/\\D/g,''))?match:'[Kaynaklarda doğrulanmış telefon numarası bulunmuyor.]');
+ const pricePattern=/(?:₺\\s*)?\\b\\d{1,3}(?:[.,]\\d{3})*(?:[.,]\\d{1,2})?\\s*(?:TL|₺)\\b/gi;
+ const sourceCompact=source.toLocaleLowerCase('tr-TR').replace(/\\s+/g,'');
+ safe=safe.replace(pricePattern,match=>sourceCompact.includes(match.toLocaleLowerCase('tr-TR').replace(/\\s+/g,''))?match:'[Kaynaklarda doğrulanmış fiyat bulunmuyor.]');
+ return safe;
+}
 async function runGeneralResearch(ctx){
  const {bubble,question,effectiveQuestion,model,matches=[],photoParts=[]}=ctx;
  const card=document.createElement('section');card.className='general-source-card';
@@ -1490,7 +1501,7 @@ async function runGeneralResearch(ctx){
 
   if(!results.length){card.remove();showNoResult(bubble);return {results:[],answer:''};}
   const sourceText=results.map((r,i)=>'[GENEL İNTERNET '+(i+1)+'] '+r.title+'\n'+r.url+'\n'+String(r.content||r.snippet||'').slice(0,3500)).join('\n\n');
-  const prompt='Kullanıcının sorununu aşağıdaki genel internet kaynaklarına dayanarak yanıtla. Bunları Dyson tarafından doğrulanmış gibi sunma. Önce doğrudan çözümü ver. Güvenlik riski varsa güvenli adımları belirt. Kaynaklar yetersiz veya çelişkiliyse tahmin etme. Kaynağa dayanmayan parça kodu, garanti kararı, stok veya uyumluluk iddiası üretme.\nSORU: '+(effectiveQuestion||question)+'\nMODEL: '+(model||'Belirtilmedi')+'\nBİLGİ HAZİNESİ: '+recordContext(matches,effectiveQuestion||question,model).slice(0,4000)+'\nGENEL KAYNAKLAR:\n'+sourceText;
+  const prompt='Kullanıcının sorununu aşağıdaki genel internet kaynaklarına dayanarak yanıtla. Bunları Dyson tarafından doğrulanmış gibi sunma. Önce doğrudan çözümü ver. Güvenlik riski varsa güvenli adımları belirt. Kaynaklar yetersiz veya çelişkiliyse tahmin etme. Kaynağa dayanmayan parça kodu, garanti kararı, stok veya uyumluluk iddiası üretme. Telefon numarası, TL/₺ tutarı, ücretsiz/ücretli servis kararı, garanti kapsamı, taksit, kargo veya kesin servis prosedürünü yalnızca aynı bilgi kaynak metninde açıkça yer alıyorsa aktar; aksi hâlde yazma ve numara/fiyat tahmin etme. Kaynakta doğrulanmayan bilgiyi resmî Dyson bilgisi gibi sunma.\nSORU: '+(effectiveQuestion||question)+'\nMODEL: '+(model||'Belirtilmedi')+'\nBİLGİ HAZİNESİ: '+recordContext(matches,effectiveQuestion||question,model).slice(0,4000)+'\nGENEL KAYNAKLAR:\n'+sourceText;
   let answer='';
   try{
    answer=await callAI([...photoParts,{text:prompt}],'Genel internet kaynaklarını dikkatle değerlendiren teknik destek uzmanısın. Kaynakların otoritesini abartma.');
@@ -1505,6 +1516,7 @@ async function runGeneralResearch(ctx){
     ?'Otomatik yanıt motorları şu anda kullanılamıyor. Aşağıda bulunan kaynaklardan alınan bilgiler yer alıyor; bunlar Dyson tarafından doğrulanmış kabul edilmemelidir.\\n\\n'+excerpts.join('\\n\\n')
     :'Genel kaynaklar bulundu ancak içerikleri güvenilir bir yanıt oluşturmak için yeterli değil.';
   }
+  answer=sanitizeGeneralResearchAnswer(answer,sourceText);
   body.replaceChildren();renderAssistantText(body,answer);
   results.slice(0,4).forEach(r=>{const a=document.createElement('a');a.className='general-source-link';a.href=r.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=r.title||r.url;card.append(a);});
   return {results,answer};
