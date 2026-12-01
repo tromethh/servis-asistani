@@ -9,7 +9,25 @@ function tok(v){return norm(v).split(" ").map(t=>STEM[t]||t).filter(t=>t.length>
 function models(v){const s=String(v||"").toLocaleUpperCase("tr-TR"),out=[],re=/(?:^|[^A-Z0-9])(SV\s?\d{2,3}|V\s?\d{1,2}[A-Z]?|GEN\s?5|(?:WP|HP|PH|BP|TP|AM|DP|HD|HS|AB|ER|RB)\s?\d{2,3}[A-Z]?)(?=$|[^A-Z0-9])/g;let m;while((m=re.exec(s))!==null){const x=m[1].replace(/\s+/g,"");if(!out.includes(x))out.push(x);} (s.match(/(?:SV\d{2,3}|V\d{1,2}[A-Z]?|GEN5)(?=[A-ZÇĞİÖŞÜ])/g)||[]).forEach(x=>{if(!out.includes(x))out.push(x);});return out;}
 function aliases(m){const k=String(m||"").toUpperCase().replace(/\s+/g,"");return [...new Set((ALIASES[k]||[k]).concat([k]).map(norm).filter(Boolean))];}
 function unwrap(r){const o=Object.assign({},r||{});let c=String(o.content||"");for(let i=0;i<3;i++){try{const p=JSON.parse(c);if(typeof p==="string"){c=p;continue;}if(p&&typeof p==="object"){if(p.title&&(!o.title||/^image[-_ ]?crop|^img[_-]/i.test(o.title)))o.title=p.title;if(p.category&&(!o.category||o.category==="Genel"))o.category=p.category;if(p.group&&(!o.group||o.group==="Geneli"))o.group=p.group;if(typeof p.content==="string"){c=p.content;continue;}}}catch{}break;}o.content=c;return o;}
-function modelMatch(r,m,strict){if(!m)return true;const x=unwrap(r),p=models(String(x.title||"")+" "+String(x.group||"")),c=models(x.content),requested=String(m).toUpperCase().replace(/\s+/g,""),requestConsumer=/^(V\d|GEN5)/.test(requested),primaryConsumers=p.filter(z=>/^(V\d|GEN5)/.test(z));if(requestConsumer&&primaryConsumers.length&&!primaryConsumers.includes(requested))return false;const a=aliases(m),hit=list=>list.some(z=>aliases(z).some(v=>a.includes(v)));if(hit(p))return true;if(strict)return false;if(hit(c))return true;return p.length+c.length===0;}
+function modelMatch(r,m,strict){
+ if(!m)return true;
+ const x=unwrap(r),p=models(String(x.title||"")+" "+String(x.group||"")),c=models(x.content);
+ const requested=String(m).toUpperCase().replace(/\s+/g,"");
+ if(/^SV\d/.test(requested)){
+  if(p.includes(requested))return true;
+  if(strict)return false;
+  if(c.includes(requested))return true;
+  return p.length+c.length===0;
+ }
+ const primaryConsumers=p.filter(z=>/^(V\d|GEN5)/.test(z));
+ if(/^(V\d|GEN5)/.test(requested)&&primaryConsumers.length&&!primaryConsumers.includes(requested))return false;
+ const requestAliases=aliases(requested);
+ const hit=list=>list.some(token=>token===requested||(/^SV\d/.test(token)&&requestAliases.includes(norm(token))));
+ if(hit(p))return true;
+ if(strict)return false;
+ if(hit(c))return true;
+ return p.length+c.length===0;
+}
 function history(r){const x=unwrap(r),s=norm(x.category)+" "+norm(x.group);return /soru.?cevap.?gecmisi|sorucevapgecmisi|sorulan sorular|cozum.?takibi|history/.test(s);}
 function negativeHistory(r){if(!history(r))return false;const x=unwrap(r),s=norm(x.content)+" "+norm(x.title);return /fs destegi|sonuc yok|yeterli kayit bulunamadi|dogrulayacak yeterli/.test(s);}
 function qa(r){let v=String((r||{}).content||"").trim();for(let i=0;i<3;i++){try{const p=JSON.parse(v);if(p&&typeof p==="object"){if(p.question||p.answer)return {question:String(p.question||""),answer:String(p.answer||"")};if(typeof p.content==="string"){v=p.content;continue;}}else if(typeof p==="string"){v=p;continue;}}catch{}break;}const m=v.match(/(?:^|\n)\s*SORU\s*:\s*([\s\S]*?)\n+\s*(?:YANIT|CEVAP)\s*:\s*([\s\S]*)$/i);return m?{question:m[1].trim(),answer:m[2].trim()}:null;}
@@ -57,10 +75,10 @@ function parseRows(r){
 
 function detectPartType(q){const s=norm(q);if(/ana govde|motor govde|main body/.test(s))return "ana gövde";if(/mavi.*hepa|hepa.*mavi/.test(s))return "mavi HEPA filtre";if(/standart filtre|standard filter/.test(s))return "standart filtre";if(/hazne kizagi|bin runner/.test(s))return "hazne kızağı";if(/toz haznesi|hazne|dust bin|dustbin/.test(s))return "hazne";if(/filtre|filter|hepa/.test(s))return "filtre";if(/batarya|pil|battery/.test(s))return "batarya";if(/sarj aleti|sarj adaptoru|charger/.test(s))return "şarj adaptörü";if(/motorhead|motorbar|fluffy|submarine|baslik|floor head/.test(s))return "başlık";if(/uzatma borusu|boru|wand|tube/.test(s))return "boru";if(/rulo|brush bar/.test(s))return "rulo";if(/kapak|lid/.test(s))return "kapak";return "";}
 const TYPE={"ana gövde":["ana gövde","main body"],"hazne kızağı":["hazne kızağı","bin runner"],hazne:["hazne","toz haznesi","dust bin","dustbin"],"mavi HEPA filtre":["mavi hepa filtre","mavi hepa","blue hepa filter"],"standart filtre":["standart filtre","standard filter"],filtre:["filtre","filter","hepa","ön filtre","arka filtre"],batarya:["batarya","pil","battery"],"şarj adaptörü":["şarj adaptörü","şarj aleti","charger"],başlık:["başlık","motorhead","motorbar","fluffy","submarine","soft roller","floor head"],boru:["boru","uzatma borusu","wand"],rulo:["rulo","brush bar"],kapak:["kapak","lid"]};
-function rowsFor(rows,type){if(!type)return rows;if(type==="mavi HEPA filtre")return rows.filter(r=>/mavi|blue/i.test(r.name+" "+r.description)&&/hepa|filtre|filter/i.test(r.name+" "+r.description));if(type==="standart filtre")return rows.filter(r=>/filtre|filter/i.test(r.name+" "+r.description)&&!/mavi|blue|hepa/i.test(r.name+" "+r.description));const terms=(TYPE[type]||[type]).map(norm);return rows.filter(r=>terms.some(t=>norm(r.name)===t||norm(r.name).startsWith(t+" ")||norm(r.name).includes(t)||norm(r.description).includes(t)));}
-function variant(r){const x=unwrap(r),s=String(x.title||"")+" "+String(x.group||""),ms=models(s);const consumer=ms.find(m=>/^V\d/.test(m)||m==="GEN5");if(consumer)return norm(consumer);const service=ms.find(m=>/^SV/.test(m));if(service){if(service!=="SV55"){const alias=aliases(service).find(a=>/^v\d/.test(a)||a==="gen5");if(alias)return alias;}return norm(service);}return norm(s.replace(/\b(parça|yedek|aksesuar|liste|kodları|açıklamaları|dyson)\b/gi," "));}
-function resolveParts(records,model,type,all,allowConflicts){
- const c=(records||[]).map(unwrap).filter(r=>!history(r)&&partRecord(r)&&modelMatch(r,model,true)).map(r=>({r,rows:rowsFor(parseRows(r),all?"":type)})).filter(x=>x.rows.length);
+function rowsFor(rows,type){if(!type)return rows;if(type==="mavi HEPA filtre")return rows.filter(r=>/filtre|filter/i.test(r.name)&&/mavi|blue|hepa/i.test(r.name+" "+r.description));if(type==="standart filtre")return rows.filter(r=>/filtre|filter/i.test(r.name)&&!/mavi|blue|hepa/i.test(r.name+" "+r.description));const terms=(TYPE[type]||[type]).map(norm);return rows.filter(r=>terms.some(t=>norm(r.name)===t||norm(r.name).startsWith(t+" ")||norm(r.name).includes(t)));}
+function variant(r){const x=unwrap(r),s=String(x.title||"")+" "+String(x.group||""),ms=models(s);const consumer=ms.find(m=>/^V\d/.test(m)||m==="GEN5");const services=ms.filter(m=>/^SV\d/.test(m)).sort();if(consumer)return norm(consumer+(services.length?" "+services.join(" "):""));const service=ms.find(m=>/^SV/.test(m));if(service){const alias=aliases(service).find(a=>/^v\d/.test(a)||a==="gen5");return norm((alias||service)+" "+service);}return norm(s.replace(/\b(parça|yedek|aksesuar|liste|kodları|açıklamaları|dyson)\b/gi," "));}
+function resolveParts(records,model,type,all,allowConflicts,variantHint){
+ const c=(records||[]).map(unwrap).filter(r=>!history(r)&&partRecord(r)&&modelMatch(r,model,true)&&(!variantHint||norm(String(r.title||"")+" "+String(r.group||"")).includes(norm(variantHint)))).map(r=>({r,rows:rowsFor(parseRows(r),all?"":type)})).filter(x=>x.rows.length);
  if(!c.length)return {status:"missing",rows:[],question:"",conflicts:[]};
  const variants=new Set(c.map(x=>variant(x.r)));
  if(variants.size>1)return {status:"clarify",rows:[],question:"Bu model koduyla birden fazla ürün varyantı için farklı kayıtlar var ("+[...new Set(c.map(x=>x.r.title||x.r.group))].join(" / ")+"). Cihazınızın ürün adı hangisi?",conflicts:[]};
