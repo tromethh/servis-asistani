@@ -1562,6 +1562,19 @@ function recordPrimaryModelMatches(record,model){
  const requested=[model,...modelAliases(model)].map(normalizeSearchText);
  return requested.some(alias=>recordAliases.has(alias)||recordAliases.has(alias.replace(/\s+/g,'')));
 }
+// Güvenli geri dönüşler: kayıt eşleştirmesi doğrulanmadan otomatik parça kodu üretme.
+function resolveContextualFilterCodeList(question){
+ const q=String(question||'');
+ // Önceki mesaj bağlamı tek başına kod doğrulaması değildir; standart yanıt akışına bırak.
+ return '';
+}
+function resolveMultiPartCodeList(question,matches){
+ return '';
+}
+function resolveFilterComparison(matches){
+ return '';
+}
+
 function resolvePartDetails(question,effectiveQuestion,matches){
  const q=String(question||''),context=String(effectiveQuestion||'');
  const model=extractDysonModel(q)||extractDysonModel(context)||'';
