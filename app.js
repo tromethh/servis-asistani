@@ -1635,6 +1635,8 @@ async function runApprovedResearch(ctx){
  const {bubble,question,effectiveQuestion,model,matches,silent=false}=ctx;
  const details=ctx.detailsOverride||resolvePartDetails(question,effectiveQuestion,matches||[]);
  const currentText=String(effectiveQuestion||'')+' '+String(question||'');
+ const queryNorm=normalizeResearchText(effectiveQuestion||question);
+ const isV12FilterCareQuestion=/(v12|sv20|sv30|sv46)/.test(queryNorm)&&/(filtre|filter)/.test(queryNorm)&&/(temiz|yika|bakim|wash)/.test(queryNorm);
  const stockIntent=/stok|stokta|mevcut|satışta|satın alınabilir|sepete ekle|haber ver/i.test(currentText);
  if(stockIntent&&!ctx.multiItemChild&&/(ikisi|her\s+ikisi|üç|3\s+parça|hepsi|tamamı|tümünün)/i.test(currentText)){
   const prior=[...state.chat].slice(-20).reverse().find(item=>/standart\s+filtre/i.test(String(item?.answer||''))&&/mavi\s+(?:renkli\s+)?hepa\s+filtre/i.test(String(item?.answer||''))&&/hazne/i.test(String(item?.answer||'')));
@@ -1656,7 +1658,6 @@ async function runApprovedResearch(ctx){
  }
  const partCodeIntent=/parça\s*kodu|yedek\s*parça\s*kodu|kodunu|parça numarası/i.test(question);
  // Araştırma sorgusu kendi kapsamındaki V12 bakım bayrağını kullanmalı.
- const isV12FilterCareQuestion=/(v12|sv20|sv30|sv46)/i.test([question,currentText].join(' '))&&/(filtre|filter)/i.test([question,currentText].join(' '))&&/(temiz|yika|bakim|wash)/i.test([question,currentText].join(' '));
  // V12 filtre bakımında bilgi bankasından çıkarılan parça kodu araştırma sorgusuna eklenmemeli;
  // aksi hâlde Edge Function yalnızca kodu içeren sayfaları tutup sahiplik rehberini eler.
  const query=currentText+(details.type?' | PARÇA TÜRÜ: '+details.type:'')+(!isV12FilterCareQuestion&&details.code?' | PARÇA KODU: '+details.code:'');
@@ -1691,7 +1692,6 @@ async function runApprovedResearch(ctx){
    {id:'v12',q:['v12','sv20'],s:['v12 detect slim','v12','sv20']}
   ];
   const queryNorm=normalizeResearchText(effectiveQuestion||question);
-  const isV12FilterCareQuestion=/(v12|sv20|sv30|sv46)/.test(queryNorm)&&/(filtre|filter)/.test(queryNorm)&&/(temiz|yika|bakim)/.test(queryNorm);
   const myDysonConnectIntent=/(mydyson|uygulama|app)/.test(queryNorm)&&/(bagla|baglan|eslestir|connect|pair)/.test(queryNorm);
   let relevant=official.filter(r=>{
    let pagePath='';try{pagePath=new URL(r.url).pathname.toLowerCase();}catch{return false;}
