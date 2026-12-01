@@ -1926,7 +1926,10 @@ async function sendQuestion(){
   // V12 filtre bakım talimatı parça-kodu kaydından cevaplanamaz; resmî bakım rehberi zorunlu.
   const v12FilterCareQuestion=/(v12|sv20|sv30|sv46)/i.test([q,context.effectiveQuestion,model||''].join(' '))&&/(filtre|filter)/i.test([q,context.effectiveQuestion].join(' '))&&/(temiz|yika|bakim|wash)/i.test([q,context.effectiveQuestion].join(' '));
   const paidRepairQuestion=/(garanti(?:si|süresi)?\s*(?:bit|dol)|ücretli\s*(?:tamir|onarım)|motor.{0,45}arıza|arıza.{0,45}motor)/i.test(q+' '+(context.effectiveQuestion||''));
-  const assessment=paidRepairQuestion
+  const robotMappingQuestion=/(robot|360\s*eye|vis\s*nav)/i.test(q+' '+(context.effectiveQuestion||''))&&/(harita|haritalandır|haritaland|harita çıkar|map)/i.test(q+' '+(context.effectiveQuestion||''));
+  const assessment=robotMappingQuestion
+   ? {decision:'research',reason:'Robot süpürgede haritalandırma adımları model ve uygulamaya göre değişebilir; model sorup durmak yerine Dyson Türkiye resmî kaynakları otomatik araştırılmalı.'}
+   : paidRepairQuestion
    ? {decision:'clarify',reason:'Ücretli servis koşulları ve fiyatı doğrulanmış değil; önce model bilgisi gerekli.'}
    : v12FilterCareQuestion
    ? {decision:'research',reason:'V12 filtre bakımı için parça kodu kaydı yeterli değildir; Dyson Türkiye model bakım rehberi zorunludur.'}
