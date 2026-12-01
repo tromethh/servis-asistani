@@ -271,7 +271,7 @@ test("OCR-prefixed and truncated JSON is unwrapped with a warning", () => {
 });
 
 test("maintenance evidence must come from one matching model record", () => {
-  const actionOnly = {id:"v12-action",category:"Bakım",group:"V12",title:"V12 Filtre Temizliği",content:"Filtreyi duru suyla yıkayın."};
+  const actionOnly = {id:"v12-action",category:"Bakım",group:"V12",title:"V12 Filtre Temizliği",content:"Filtreyi yıkayın."};
   const unrelatedDetail = {id:"nurovi-detail",category:"Kullanım",group:"Geneli",title:"Nurovi Kurutma Talimatı",content:"Parçayı 24 saat oda sıcaklığında kurutun."};
   assert.equal(E.hasProceduralEvidence([actionOnly,unrelatedDetail],"V12 filtresi nasıl temizlenir"),false);
   assert.equal(E.hasProceduralEvidence([unrelatedDetail],"V12 filtresi nasıl temizlenir"),false);
