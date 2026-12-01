@@ -39,16 +39,21 @@ function parseRows(r){
  const add=(n,k,d)=>{n=cleanName(n);d=cleanDescription(d);if(n&&k&&!/^(model|parça adı|parça kodu|uyumlu cihazlar|açıklama|tablo başlığı)$/i.test(n))out.push({name:n,code:k,description:d,recordId:x.id||"",recordTitle:x.title||""});};
  const lines=c.replace(/\r\n/g,"\n").replace(/\\n/g,"\n").replace(/\r/g,"\n").split(/\n/);
  const isHeader=s=>/^(model|parça adı|parça kodu|uyumlu cihazlar|açıklama|tablo başlığı)$/i.test(norm(s).trim());
- const isService=s=>/^sv\d+(?:\s*\/\s*sv\d+)*$/i.test(String(s||"").trim());
+ const isService=s=>/^(?:uyumlu cihazlar\s*:\s*)?sv\d+(?:\s*\/\s*sv\d+)*$/i.test(String(s||"").trim());
  const exactCodes=s=>{
   const value=String(s||""),codes=[...value.matchAll(codeRx)].map(m=>m[0]);
   if(!codes.length)return [];
   const residual=value.replace(codeRx,"").replace(/\b(?:ve|and)\b/gi,"").replace(/[\/,;()\s]/g,"").trim();
   return residual?[]:codes;
  };
+ const codesInCell=s=>{
+  const exact=exactCodes(s);
+  if(exact.length)return exact;
+  return /(?:parça\s*kodu|part\s*number)\s*:/i.test(String(s||""))?[...String(s).matchAll(codeRx)].map(m=>m[0]):[];
+ };
  const parsePipeCells=cells=>{
   const codeIndexes=[];
-  cells.forEach((cell,i)=>{if(exactCodes(cell).length)codeIndexes.push(i);});
+  cells.forEach((cell,i)=>{if(codesInCell(cell).length)codeIndexes.push(i);});
   for(const i of codeIndexes){
    let nameIndex=i-1;
    while(nameIndex>=0&&isHeader(cells[nameIndex]))nameIndex--;
