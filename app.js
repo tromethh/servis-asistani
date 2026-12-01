@@ -1588,10 +1588,12 @@ function resolveMultiPartCodeList(question,matches){
  const listIntent=/(?:kodlar|kodları|listesi|liste|tüm parçalar|hepsi|tamamı)/i.test(question);
  if(!E||!model||!listIntent)return '';
  const type=detectPartType(question);
- const result=E.resolvePartCodes(state.records||matches||[],model,type,!type);
+ const result=E.resolvePartCodes(state.records||matches||[],model,type,!type,true);
  if(result.status==='clarify'||result.status==='conflict')return result.question||'Kayıtlarda çelişki var. Cihazınızın tam ürün adını paylaşır mısınız?';
- if(result.status!=='found')return '';
- return result.rows.map(row=>row.name+' · '+row.code+(type==='filtre'&&row.description?' ('+row.description.slice(0,100)+')':'')+(row.compatibilityNote?' ('+row.compatibilityNote+')':'')).join('\n');
+ if(result.status!=='found'&&result.status!=='found_with_conflicts')return '';
+ const list=result.rows.map(row=>row.name+' · '+row.code+(type==='filtre'&&row.description?' ('+row.description.slice(0,100)+')':'')+(row.compatibilityNote?' ('+row.compatibilityNote+')':'')).join('\n');
+ const conflictText=(result.conflicts||[]).length?'\n\nDOĞRULANMASI GEREKEN KAYITLAR:\n'+result.conflicts.map(item=>'• '+item.name+' — '+item.codes.join(' / ')+' (kayıtlar çelişiyor)').join('\n'):'';
+ return list+conflictText;
 }
 function resolveFilterComparison(matches){
  const E=window.DysonQuestionEngine;
@@ -1602,13 +1604,12 @@ function resolveFilterComparison(matches){
   if(!record||seen.has(record.id)||!E.isPartRecord(record))continue;
   seen.add(record.id);
   const rows=E.parsePartCodeRows(record);
-  const blue=rows.find(row=>/mavi|blue/i.test(row.name+' '+row.description)&&/filtre|filter/i.test(row.name+' '+row.description));
-  const purple=rows.find(row=>/mor|purple/i.test(row.name+' '+row.description)&&/filtre|filter/i.test(row.name+' '+row.description));
-  if(!blue||!purple)continue;
-  const blueRole=/arka/.test(E.normalizeText(blue.name+' '+blue.description))?'arka filtre':blue.name;
-  const purpleRole=/on filtre/.test(E.normalizeText(purple.name+' '+purple.description))?'ön filtre':purple.name;
+  const blueFront=rows.find(row=>/mavi|blue/i.test(row.name+' '+row.description)&&/on filtre/.test(E.normalizeText(row.name+' '+row.description)));
+  const purpleFront=rows.find(row=>/mor|purple/i.test(row.name+' '+row.description)&&/on filtre/.test(E.normalizeText(row.name+' '+row.description)));
+  const blueRear=rows.find(row=>/mavi|blue/i.test(row.name+' '+row.description)&&/arka filtre/.test(E.normalizeText(row.name+' '+row.description)));
+  if(!blueFront||!purpleFront)continue;
   const sourceTitle=record.title||record.group||'ilgili parça listesi';
-  return 'Bilgi Hazinesi’ndeki '+sourceTitle+' kaydına göre:\n• Mavi filtre: '+blueRole+' · '+blue.code+'\n• Mor filtre: '+purpleRole+' · '+purple.code+'\n\nBu kayıtta mavi filtre arka, mor filtre ise ön filtre olarak listelenmiş. Bu eşleşme ilgili ürün kaydına aittir; başka bir modelde aynı renklerin aynı parçaları ifade ettiğini varsaymamalıyız.';
+  return 'Bilgi Hazinesi’ndeki '+sourceTitle+' kaydına göre:\n• Mor ön filtre: '+purpleFront.code+'\n• Mavi ön filtre: '+blueFront.code+'\n\nBu kayıtta ikisi de ön filtre olarak listelenmiş; görev farkı açıklanmamış, görünen fark renk ve parça kodu. Ayrıca aynı listede mavi arka filtre ('+(blueRear?.code||'kod belirtilmemiş')+') ayrı bir parçadır. Bu bilgi V8 Cyclone (SV55) kaydına aittir.';
  }
  return '';
 }
