@@ -1309,14 +1309,11 @@ question.trim().split(/\s+/).length<=8&&(
 )));
 const model=explicitModel||(generalStockInventory||switchesProduct||continuingNonVacuum||!shortFollowup?'':(prior?.model||extractDysonModel(prior?.effectiveQuestion||prior?.q||'')));
 const previousQuestion=String(prior?.effectiveQuestion||prior?.q||'').replace(/\s*\[AKTİF MODEL:[^\]]+\]/gi,'').trim();
-const previousQuestion=String(prior?.effectiveQuestion||prior?.q||'').replace(/\s*\[AKTİF MODEL:[^\]]+\]/gi,'').trim();
 const effectiveQuestion=generalStockInventory
 ? 'TÜM DYSON MODELLERİ İÇİN GENEL YEDEK PARÇA STOK SORGUSU: '+question+' Model veya önceki konuşmadaki cihazla sınırlandırma yapma.'
 : modelOnlyReply&&previousQuestion
 ? 'ÖNCEKİ SORU: '+previousQuestion+'\nKULLANICININ MODEL YANITI: '+model+'\nÖNCEKİ SORUYU BU MODEL İÇİN CEVAPLA. Yeni konu başlatma veya aynı soruyu yeniden sorma.'
 : shortFollowup&&previousQuestion
-? 'ÖNCEKİ KONU: '+previousQuestion+'\nTAKİP SORUSU: '+question+(model?'\nAKTİF MODEL: '+model:'')
-: question+(model?' [AKTİF MODEL: '+model+']':'');
 ? 'ÖNCEKİ KONU: '+previousQuestion+'\nTAKİP SORUSU: '+question+(model?'\nAKTİF MODEL: '+model:'')
 : question+(model?' [AKTİF MODEL: '+model+']':'');
 const historyText=shortFollowup?history.slice(-3).map((item,i)=>'ÖNCEKİ MESAJ '+(i+1)+'\nKULLANICI: '+String(item.q||'').slice(0,700)+'\nASİSTAN: '+String(item.answer||'').slice(0,900)).join('\n\n'):'';
