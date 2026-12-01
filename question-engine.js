@@ -28,7 +28,7 @@ function modelMatch(r,m,strict){
  if(hit(c))return true;
  return p.length+c.length===0;
 }
-function history(r){const x=unwrap(r),s=norm(x.category)+" "+norm(x.group);return /soru.?cevap.?gecmisi|sorucevapgecmisi|sorulan sorular|cozum.?takibi|history/.test(s);}
+function history(r){const x=unwrap(r),s=norm(x.category)+" "+norm(x.group),id=String(x.id||"");if(/soru.?cevap.?gecmisi|sorucevapgecmisi|cozum.?takibi|history/.test(s))return true;return /sorulan sorular/.test(norm(x.category))&&/^(?:nova_q_|qa_)/i.test(id);}
 function negativeHistory(r){if(!history(r))return false;const x=unwrap(r),s=norm(x.content)+" "+norm(x.title);return /fs destegi|sonuc yok|yeterli kayit bulunamadi|dogrulayacak yeterli/.test(s);}
 function qa(r){let v=String((r||{}).content||"").trim();for(let i=0;i<3;i++){try{const p=JSON.parse(v);if(p&&typeof p==="object"){if(p.question||p.answer)return {question:String(p.question||""),answer:String(p.answer||"")};if(typeof p.content==="string"){v=p.content;continue;}}else if(typeof p==="string"){v=p;continue;}}catch{}break;}const m=v.match(/(?:^|\n)\s*SORU\s*:\s*([\s\S]*?)\n+\s*(?:YANIT|CEVAP)\s*:\s*([\s\S]*)$/i);return m?{question:m[1].trim(),answer:m[2].trim()}:null;}
 function partRecord(r){const x=unwrap(r),c=norm(x.category),t=norm(x.title);return !/sorucevap|gecmis|history|cozum takibi/.test(c)&&(/parca|yedek|aksesuar|part/.test(c)||/parca listesi|parca kodlari|yedek parca/.test(t));}
