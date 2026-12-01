@@ -1925,7 +1925,10 @@ async function sendQuestion(){
   const directPartMatch=partCodeQuestion&&!!details.code;
   // V12 filtre bakım talimatı parça-kodu kaydından cevaplanamaz; resmî bakım rehberi zorunlu.
   const v12FilterCareQuestion=/(v12|sv20|sv30|sv46)/i.test([q,context.effectiveQuestion,model||''].join(' '))&&/(filtre|filter)/i.test([q,context.effectiveQuestion].join(' '))&&/(temiz|yika|bakim|wash)/i.test([q,context.effectiveQuestion].join(' '));
-  const assessment=v12FilterCareQuestion
+  const paidRepairQuestion=/(garanti(?:si|süresi)?\s*(?:bit|dol)|ücretli\s*(?:tamir|onarım)|motor.{0,45}arıza|arıza.{0,45}motor)/i.test(q+' '+(context.effectiveQuestion||''));
+  const assessment=paidRepairQuestion
+   ? {decision:'clarify',reason:'Ücretli servis koşulları ve fiyatı doğrulanmış değil; önce model bilgisi gerekli.'}
+   : v12FilterCareQuestion
    ? {decision:'research',reason:'V12 filtre bakımı için parça kodu kaydı yeterli değildir; Dyson Türkiye model bakım rehberi zorunludur.'}
    : stockQuestion||partCodeQuestion&&!details.code&&!multiPartCodeList
    ? {decision:'research',reason:'Parça kodu veya anlık stok bilgisi dış kaynaklardan doğrulanmalı.'}
@@ -1940,7 +1943,7 @@ async function sendQuestion(){
      : await assessKnowledge(context.effectiveQuestion,model,matches,context.historyText,photoParts);
   if(assessment.decision==='clarify'){
    let answer=assessment.clarifying_question||'Doğru yönlendirebilmem için cihazın tam modelini paylaşır mısınız?';
-   const warrantyRepairQuestion=/garanti|ücretli|tamir|onarım|servis|motor arızası/i.test(context.effectiveQuestion||q);
+   const warrantyRepairQuestion=/garanti|ücretli|tamir|onarım|servis|motor.{0,45}arıza|arıza.{0,45}motor/i.test((context.effectiveQuestion||'')+' '+q);
    if(warrantyRepairQuestion){
     answer='Garanti süresi bittiyse ücretli onarım için servis değerlendirmesi gerekebilir. Motor arızasının kesin nedeni ve varsa onarım ücreti, cihaz incelendikten sonra netleşir. Doğru yönlendirebilmem için cihaz modeliniz nedir?';
    }
