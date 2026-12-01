@@ -8,7 +8,47 @@ const STEM={filtresi:"filtre",filtreyi:"filtre",filtrenin:"filtre",filtreler:"fi
 function tok(v){return norm(v).split(" ").map(t=>STEM[t]||t).filter(t=>t.length>1&&!STOP.has(t));}
 function models(v){const s=String(v||"").toLocaleUpperCase("tr-TR"),out=[],re=/(?:^|[^A-Z0-9])(SV\s?\d{2,3}|V\s?\d{1,2}[A-Z]?|GEN\s?5|(?:WP|HP|PH|BP|TP|AM|DP|HD|HS|AB|ER|RB)\s?\d{2,3}[A-Z]?)(?=$|[^A-Z0-9])/g;let m;while((m=re.exec(s))!==null){const x=m[1].replace(/\s+/g,"");if(!out.includes(x))out.push(x);} (s.match(/(?:SV\d{2,3}|V\d{1,2}[A-Z]?|GEN5)(?=[A-ZÇĞİÖŞÜ])/g)||[]).forEach(x=>{if(!out.includes(x))out.push(x);});return out;}
 function aliases(m){const k=String(m||"").toUpperCase().replace(/\s+/g,"");return [...new Set((ALIASES[k]||[k]).concat([k]).map(norm).filter(Boolean))];}
-function unwrap(r){const o=Object.assign({},r||{});let c=String(o.content||"");for(let i=0;i<3;i++){try{const p=JSON.parse(c);if(typeof p==="string"){c=p;continue;}if(p&&typeof p==="object"){if(p.title&&(!o.title||/^image[-_ ]?crop|^img[_-]/i.test(o.title)))o.title=p.title;if(p.category&&(!o.category||o.category==="Genel"))o.category=p.category;if(p.group&&(!o.group||o.group==="Geneli"))o.group=p.group;if(typeof p.content==="string"){c=p.content;continue;}}}catch{}break;}o.content=c;return o;}
+function extractEmbeddedJson(text){
+ const source=String(text||"");
+ for(let start=0;start<source.length;start++){
+  if(source[start]!=="{")continue;
+  let depth=0,quoted=false,escaped=false;
+  for(let i=start;i<source.length;i++){
+   const ch=source[i];
+   if(quoted){if(escaped)escaped=false;else if(ch==="\\")escaped=true;else if(ch==='"')quoted=false;continue;}
+   if(ch==='"')quoted=true;
+   else if(ch==="{")depth++;
+   else if(ch==="}"&&--depth===0){
+    try{
+     const value=JSON.parse(source.slice(start,i+1));
+     if(value&&typeof value==="object"&&("content" in value||"title" in value))return value;
+    }catch{}
+    break;
+   }
+  }
+ }
+ return null;
+}
+function unwrap(r){
+ const o=Object.assign({},r||{}),raw=String(o.content||"");
+ let c=raw;
+ for(let i=0;i<3;i++){
+  let p=null;
+  try{p=JSON.parse(c);}catch{p=extractEmbeddedJson(c);}
+  if(typeof p==="string"){c=p;continue;}
+  if(p&&typeof p==="object"&&typeof p.content==="string"){
+   if(p.title&&(!o.title||/^image[-_ ]?crop|^img[_-]/i.test(o.title)))o.title=String(p.title);
+   if(p.category&&(!o.category||o.category==="Genel"))o.category=String(p.category);
+   if(p.group&&(!o.group||o.group==="Geneli"))o.group=String(p.group);
+   c=p.content;
+   continue;
+  }
+  break;
+ }
+ o.rawContent=raw;
+ o.content=c;
+ return o;
+}
 function modelMatch(r,m,strict){
  const x=unwrap(r),identity=norm(String(x.title||"")+" "+String(x.group||""));
  if(/\b(nurovi|roborock|dreame|ecovacs|shark|irobot|roomba|xiaomi|eufy|tineco)\b/.test(identity)&&!identity.includes("dyson"))return false;
@@ -139,11 +179,26 @@ function resolveParts(records,model,type,all,allowConflicts,variantHint){
   return name;
  };
  const byName=new Map();
- c.forEach(x=>x.rows.forEach(r=>{const k=rowIdentity(r);if(!byName.has(k))byName.set(k,{name:r.name,codes:new Map()});const entry=byName.get(k),m=entry.codes;if(!m.has(r.code))m.set(r.code,new Set());m.get(r.code).add(x.r.id||x.r.title);}));
+ c.forEach(x=>{
+  const recordId=String(x.r.id||x.r.title||"");
+  const perRecord=new Map();
+  x.rows.forEach(r=>{
+   const key=rowIdentity(r);
+   if(!perRecord.has(key))perRecord.set(key,{name:r.name,codes:new Set()});
+   perRecord.get(key).codes.add(r.code);
+  });
+  perRecord.forEach((entry,key)=>{
+   if(!byName.has(key))byName.set(key,{name:entry.name,records:new Map()});
+   byName.get(key).records.set(recordId,entry.codes);
+  });
+ });
  const conflicts=[];
  for(const [key,entry] of byName.entries()){
-  const codes=entry.codes,ids=new Set();codes.forEach(set=>set.forEach(id=>ids.add(id)));
-  if(codes.size>1&&ids.size>1)conflicts.push({name:entry.name,key,codes:[...codes.keys()]});
+  const signatures=new Set([...entry.records.values()].map(codes=>[...codes].sort().join("|")));
+  if(signatures.size>1){
+   const codes=[...new Set([...entry.records.values()].flatMap(set=>[...set]))];
+   conflicts.push({name:entry.name,key,codes});
+  }
  }
  if(conflicts.length&&!allowConflicts){
   const first=conflicts[0];
@@ -180,10 +235,16 @@ function hasSetupEvidence(records,q){
 }
 function isMaintenanceIntent(q){return /temiz|yika|wash|clean|bakim|kurut|rinse|replace|degistir|maintenance/.test(norm(q));}
 function hasProceduralEvidence(records,q){
- const text=norm((records||[]).map(item=>{const r=unwrap(item.record||item);return String(r.content||"");}).join(" "));
- const action=/temiz|yika|wash|clean|kurut|dry|rinse|cikar|remove|tak|install|degistir|replace/.test(text);
- const detail=/ayda|hafta|gun|saat|hour|soguk|\bsu\b|water|oda sicakligi|room temperature|\b24\b|roller|adim|step|deterjan|liquid|sivi/.test(text);
- return action&&detail;
+ const requested=models(String(q||""))[0]||"";
+ return (records||[]).some(item=>{
+  const r=unwrap(item.record||item);
+  if(history(r)||negativeHistory(r))return false;
+  if(requested&&!modelMatch(r,requested,true))return false;
+  const text=norm(String(r.content||""));
+  const action=/temiz|yika|wash|clean|kurut|dry|rinse|cikar|remove|tak|install|degistir|replace/.test(text);
+  const detail=/ayda|hafta|gun|saat|hour|soguk|su|water|oda sicakligi|room temperature|\\b24\\b|roller|adim|step|deterjan|liquid|sivi/.test(text);
+  return action&&detail;
+ });
 }
 function isPartCodeIntent(q){const raw=String(q||"");const s=norm(raw);return /\b(kod|kodu|kodlari|numara|numarasi|sku|part code|part number)\b/.test(s)||/parca listesi|yedek parca|aksesuar listesi/.test(s)||/\b\d{5,}-\d{2,}\b/.test(raw);}
 function explicitContinuation(q){const s=norm(q);return /^(peki|ya|bunun|buna|ondan|stok|stokta|mevcut|var mi|hangisi|ikisi|her ikisi)\b/.test(s)||/^(bu cihaz|bu model|bu parca|bu konuda|onceki sorum|az onceki)\b/.test(s);}
