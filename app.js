@@ -43,6 +43,7 @@ libraryPath: [], favorites: loadJSON('nova_library_favorites', [])
 };
 
 const escapeHTML = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function normalizeResearchText(value){return String(value||'').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');}
 
 function loadJSON(key, fallback=null) {
 try {
@@ -1679,7 +1680,6 @@ async function runApprovedResearch(ctx){
   const official=results.filter(r=>{
    try{const u=new URL(r.url);return u.protocol==='https:'&&(u.hostname==='dyson.com.tr'||u.hostname.endsWith('.dyson.com.tr'));}catch{return false;}
   });
-  const normalizeResearchText=value=>String(value||'').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');
   const relevanceTokens=[...new Set(normalizeResearchText(effectiveQuestion||question).split(/[^a-z0-9]+/).filter(t=>t.length>=4&&!['onceki','konu','takip','sorusu','hakkinda','nedir','nasil','farki','karsilastir','dyson','model','parca','kodu','stokta','misin'].includes(t)))];
   const conceptGroups=[
    {id:'robot',q:['robot','360 vis nav','robot supurge'],s:['robot','360 vis nav','robot vacuum']},
