@@ -133,15 +133,15 @@ function resolveParts(records,model,type,all,allowConflicts,variantHint){
  const byName=new Map();
  c.forEach(x=>x.rows.forEach(r=>{const k=rowIdentity(r);if(!byName.has(k))byName.set(k,{name:r.name,codes:new Map()});const entry=byName.get(k),m=entry.codes;if(!m.has(r.code))m.set(r.code,new Set());m.get(r.code).add(x.r.id||x.r.title);}));
  const conflicts=[];
- for(const entry of byName.values()){
+ for(const [key,entry] of byName.entries()){
   const codes=entry.codes,ids=new Set();codes.forEach(set=>set.forEach(id=>ids.add(id)));
-  if(codes.size>1&&ids.size>1)conflicts.push({name:entry.name,codes:[...codes.keys()]});
+  if(codes.size>1&&ids.size>1)conflicts.push({name:entry.name,key,codes:[...codes.keys()]});
  }
  if(conflicts.length&&!allowConflicts){
   const first=conflicts[0];
   return {status:"conflict",rows:[],question:"Bilgi Hazinesi'nde "+first.name+" için çelişen parça kodları kayıtlı: "+first.codes.join(" / ")+". Hatalı kod vermemek için bu kaydı doğrulamamız gerekiyor.",conflicts};
  }
- const conflictNames=new Set(conflicts.map(x=>rowIdentity({name:x.name,description:''})));
+ const conflictNames=new Set(conflicts.map(x=>x.key||rowIdentity({name:x.name,description:''})));
  const result=[];
  c.forEach(x=>x.rows.forEach(r=>{if(!conflictNames.has(rowIdentity(r))){const m=norm(r.description).match(/yalnizca sv ?\d{2,}/);result.push(Object.assign({},r,{compatibilityNote:m?"yalnızca "+m[0].replace("yalnizca ","").toUpperCase()+" uyumlu":""}));}}));
  const uniq=new Map();result.forEach(r=>uniq.set(rowIdentity(r)+"|"+r.code,r));
