@@ -200,6 +200,8 @@ function search(records,q,model,opts){
  const ranked=[],qnorm=norm(q);
  const asksMotorGeneral=/\bmotor\b/.test(qnorm)&&!/motorbar|motorhead/.test(qnorm);
  pool.forEach(r=>{
+  const identity=norm(String(r.title||"")+" "+String(r.group||""));
+  if(/\b(nurovi|roborock|dreame|ecovacs|shark|irobot|roomba|xiaomi|eufy|tineco)\b/.test(identity)&&!identity.includes("dyson"))return;
   const hist=history(r);
   if(negativeHistory(r)||(hist&&!opts.includeHistory))return;
   const primaryModels=models(String(r.title||"")+" "+String(r.group||""));
