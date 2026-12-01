@@ -242,7 +242,7 @@ function hasProceduralEvidence(records,q){
   if(requested&&!modelMatch(r,requested,true))return false;
   const text=norm(String(r.content||""));
   const action=/temiz|yika|wash|clean|kurut|dry|rinse|cikar|remove|tak|install|degistir|replace/.test(text);
-  const detail=/ayda|hafta|gun|saat|hour|soguk|su|water|oda sicakligi|room temperature|\\b24\\b|roller|adim|step|deterjan|liquid|sivi/.test(text);
+  const detail=/ayda|hafta|gun|saat|hour|soguk|su|water|oda sicakligi|room temperature|\b24\b|roller|adim|step|deterjan|liquid|sivi/.test(text);
   return action&&detail;
  });
 }
