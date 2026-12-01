@@ -11,7 +11,8 @@ function appFunction(name, endMarker, parameters, values) {
   const start = appSource.indexOf(name);
   const end = appSource.indexOf(endMarker, start);
   assert.ok(start >= 0 && end > start, "Could not locate " + name);
-  return new Function(...parameters, appSource.slice(start, end) + ";return " + name + ";")(...values);
+  const identifier = name.replace(/^(?:async\\s+)?function\\s+/, "");
+  return new Function(...parameters, appSource.slice(start, end) + ";return " + identifier + ";")(...values);
 }
 
 test("AI query interpretation returns bounded semantic search phrases", async () => {
