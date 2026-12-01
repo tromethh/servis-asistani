@@ -190,3 +190,20 @@ test("V15 service fee question answers from the matching FS record without inven
     ...v15, id: "v12-service", title: "V12 Cihaz Borusu Esneme ve Servis Süreci"
   }]), null);
 });
+
+test("general research strips phone numbers and prices absent from its sources", () => {
+  const sanitize = appFunction(
+    "function sanitizeGeneralResearchAnswer",
+    "async function runGeneralResearch",
+    [],
+    []
+  );
+  const unsafe = sanitize("Dyson'u 444 444 444 numarasından arayın. Ücret 1.500 TL.", "Kaynakta telefon ve fiyat bilgisi bulunmuyor.");
+  assert.doesNotMatch(unsafe, /444\\s+444\\s+444/);
+  assert.doesNotMatch(unsafe, /1\\.500\\s*TL/i);
+  assert.match(unsafe, /doğrulanmış telefon numarası bulunmuyor/i);
+  assert.match(unsafe, /doğrulanmış fiyat bulunmuyor/i);
+  const grounded = sanitize("Dyson'u 444 444 444 numarasından arayın. Ücret 1.500 TL.", "İletişim: 444 444 444. Servis ücreti: 1.500 TL.");
+  assert.match(grounded, /444 444 444/);
+  assert.match(grounded, /1\\.500 TL/);
+});
