@@ -1919,13 +1919,16 @@ async function sendQuestion(){
     attachAnswerFeedback(loading,q,answer,matches[0]||null);
     return;
    }
-   // Bilgi Hazinesi'nde kod bulunamazsa burada bitirme: araştırma aşamasına devam et.\n   const answer=details.type+' · '+details.code+'\\nKaynak: Bilgi Hazinesi · '+(model||'Model eşleşmesi');
-   setBubbleAnswer(loading,answer);loading.classList.add('knowledge-result');
-   state.chat.push({q,answer,model,effectiveQuestion:context.effectiveQuestion,partType:details.type,partCode:details.code});
-   const saved=loadJSON('nova_chat',[]);saved.push({q,answer,model,effectiveQuestion:context.effectiveQuestion,partType:details.type,partCode:details.code,at:new Date().toISOString()});saveJSON('nova_chat',saved.slice(-30));
-   attachAnswerFeedback(loading,q,answer,matches[0]||null);
-   if(matches[0]){const relatedBtn=document.createElement('button');relatedBtn.type='button';relatedBtn.className='related-record-link';relatedBtn.textContent='İlgili kaydı görüntüle · '+matches[0].title;relatedBtn.dataset.relatedRecord=matches[0].id;loading.append(relatedBtn);}
-   return;
+   // Kayıtlı kod varsa doğrudan yanıtla; yoksa resmî ve genel araştırma akışına devam et.
+   if(details.code){
+    const answer=details.type+' · '+details.code+'\nKaynak: Bilgi Hazinesi · '+(model||'Model eşleşmesi');
+    setBubbleAnswer(loading,answer);loading.classList.add('knowledge-result');
+    state.chat.push({q,answer,model,effectiveQuestion:context.effectiveQuestion,partType:details.type,partCode:details.code});
+    const saved=loadJSON('nova_chat',[]);saved.push({q,answer,model,effectiveQuestion:context.effectiveQuestion,partType:details.type,partCode:details.code,at:new Date().toISOString()});saveJSON('nova_chat',saved.slice(-30));
+    attachAnswerFeedback(loading,q,answer,matches[0]||null);
+    if(matches[0]){const relatedBtn=document.createElement('button');relatedBtn.type='button';relatedBtn.className='related-record-link';relatedBtn.textContent='İlgili kaydı görüntüle · '+matches[0].title;relatedBtn.dataset.relatedRecord=matches[0].id;loading.append(relatedBtn);}
+    return;
+   }
   }
   const filterComparisonIntent=/(?:mavi.*mor|mor.*mavi)/i.test(q)&&/filtre/i.test(q)||/standart\s+filtre.*(?:mavi.*hepa|hepa.*mavi)|(?:mavi.*hepa|hepa.*mavi).*standart\s+filtre/i.test(q);
   const filterComparison=filterComparisonIntent?resolveFilterComparison(matches):'';
