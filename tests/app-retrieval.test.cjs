@@ -11,7 +11,7 @@ function appFunction(name, endMarker, parameters, values) {
   const start = appSource.indexOf(name);
   const end = appSource.indexOf(endMarker, start);
   assert.ok(start >= 0 && end > start, "Could not locate " + name);
-  const identifier = name.replace(/^(?:async\\s+)?function\\s+/, "");
+  const identifier = name.slice(name.lastIndexOf("function ") + 9);
   return new Function(...parameters, appSource.slice(start, end) + ";return " + identifier + ";")(...values);
 }
 
