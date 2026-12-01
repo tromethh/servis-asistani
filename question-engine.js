@@ -41,6 +41,7 @@ function unwrap(r){
    if(p.title&&(!o.title||/^image[-_ ]?crop|^img[_-]/i.test(o.title)))o.title=String(p.title);
    if(p.category&&(!o.category||o.category==="Genel"))o.category=String(p.category);
    if(p.group&&(!o.group||o.group==="Geneli"))o.group=String(p.group);
+   if(p._truncated)o.contentTruncated=true;
    c=p.content;
    continue;
   }
