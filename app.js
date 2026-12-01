@@ -1655,7 +1655,9 @@ async function runApprovedResearch(ctx){
   }
  }
  const partCodeIntent=/parça\s*kodu|yedek\s*parça\s*kodu|kodunu|parça numarası/i.test(question);
- const query=currentText+(details.type?' | PARÇA TÜRÜ: '+details.type:'')+(details.code?' | PARÇA KODU: '+details.code:'');
+ // V12 filtre bakımında bilgi bankasından çıkarılan parça kodu araştırma sorgusuna eklenmemeli;
+ // aksi hâlde Edge Function yalnızca kodu içeren sayfaları tutup sahiplik rehberini eler.
+ const query=currentText+(details.type?' | PARÇA TÜRÜ: '+details.type:'')+(!isV12FilterCareQuestion&&details.code?' | PARÇA KODU: '+details.code:'');
  let card=null,progress=null;
  if(!silent){
   card=document.createElement('section');card.className='research-complete web-source-card';
