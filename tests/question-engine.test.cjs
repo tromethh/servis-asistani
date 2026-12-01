@@ -140,6 +140,58 @@ test("general motor query does not return Motorbar-only records", () => {
   ];
   assert.equal(E.searchRecords(r, "motor arızası ücretli tamir", "", {})[0].record.id, "motor");
 });
+test("parser supports code-first two-column FS tables", () => {
+  const r = { id:"v16", category:"Parça Kodları", group:"V16 Piston", title:"V16 Piston Animal Parça Kodları", content:
+    "Parça Kodu | Parça Adı\n974560-01 | Derin Temizlik Kiti\n974561-01 | Araç Temizlik Kiti"
+  };
+  assert.deepEqual(E.parsePartCodeRows(r).map(x => x.name+" "+x.code), ["Derin Temizlik Kiti 974560-01","Araç Temizlik Kiti 974561-01"]);
+});
+test("label-prefixed code cells are parsed", () => {
+  const r = { id:"v7", category:"Parça Kodları", group:"V7 (SV11)", title:"V7 Parça Listesi", content:
+    "- Batarya | Parça Kodu: 968670-02 | Uyumlu Cihazlar: SV11 | Açıklama: Şarj edilebilir batarya"
+  };
+  assert.deepEqual(E.parsePartCodeRows(r).map(x => x.code), ["968670-02"]);
+});
+test("standard and blue HEPA filters are distinct, not conflicting codes", () => {
+  const a = { id:"v12a", category:"Parça Kodları", group:"V12", title:"V12 Filtre Parça Listesi", content:"Filtre | 971517-01 | Kirleticileri hapseder" };
+  const b = { id:"v12b", category:"Parça Kodları", group:"V12", title:"V12 Filtre Parça Listesi Ek", content:"Filtre | 972126-02 | Mavi renkli HEPA filtre" };
+  const result = E.resolvePartCodes([a,b], "V12", "filtre", false, false);
+  assert.equal(result.status, "found");
+  assert.deepEqual(result.rows.map(x => x.code).sort(), ["971517-01","972126-02"]);
+});
+test("V8 family lookup asks for product generation and explicit Cyclone narrows it", () => {
+  const a = { id:"old", category:"Parça Kodları", group:"V8 (SV10/SV25)", title:"V8 (SV10/SV25) Parça Listesi", content:"Hazne | 967699-01 | Toz haznesi" };
+  const b = { id:"new", category:"Parça Kodları", group:"V8 Cyclone (SV55)", title:"V8 Cyclone (SV55) Parça Listesi", content:"Hazne | 975440-01 | Toz haznesi" };
+  assert.equal(E.resolvePartCodes([a,b], "V8", "hazne", false, false, "").status, "clarify");
+  const narrowed = E.resolvePartCodes([a,b], "V8", "hazne", false, false, "cyclone");
+  assert.equal(narrowed.status, "found");
+  assert.deepEqual(narrowed.rows.map(x => x.code), ["975440-01"]);
+});
+test("SV55 service code does not match older V8 SV10/SV25 records", () => {
+  const old = { id:"old", category:"Parça Kodları", group:"V8 (SV10/SV25)", title:"V8 (SV10/SV25) Parça Listesi", content:"Hazne | 967699-01 | Toz haznesi" };
+  assert.equal(E.modelMatches(old, "SV55", true), false);
+});
+test("maintenance search prioritizes procedures over a part list", () => {
+  const r = [
+    { id:"parts", category:"Parça Kodları", group:"V12", title:"V12 Parça Listesi", content:"Filtre | 971517-01 | Filtre" },
+    { id:"care", category:"Bakım", group:"V12", title:"V12 Filtre Bakım Rehberi", content:"Filtre ayda bir duru soğuk su ile yıkanmalıdır. En az 24 saat kurutulmalıdır." }
+  ];
+  const results = E.searchRecords(r, "V12 filtresi nasıl temizlenir", "V12", {});
+  assert.equal(results[0].record.id, "care");
+  assert.equal(E.hasProceduralEvidence(results, "V12 filtresi nasıl temizlenir"), true);
+});
+test("MyDyson pairing questions require actual connection evidence", () => {
+  assert.equal(E.isMyDysonConnectIntent("MyDyson uygulamasını cihazıma nasıl bağlayabilirim"), true);
+  assert.equal(E.hasSetupEvidence([{title:"MyDyson Care Bakım Programı",content:"Uygulama üzerinden bakım programı."}], "MyDyson uygulamasını cihazıma nasıl bağlayabilirim"), false);
+  assert.equal(E.hasSetupEvidence([{title:"MyDyson bağlantı rehberi",content:"Bluetooth ve Wi-Fi açıkken cihazı MyDyson uygulamasıyla eşleştirin."}], "MyDyson uygulamasını cihazıma nasıl bağlayabilirim"), true);
+});
+test("general main-body process ranks above a region-specific record", () => {
+  const r = [
+    { id:"region", category:"Süreçler", group:"Gaziantep Bölgesi", title:"Gaziantep Bölgesi Garanti Kapsamında Parça Gönderim Süreci", content:"Ana gövde gönderim işlemleri." },
+    { id:"general", category:"Süreçler", group:"Geneli", title:"Ana Gövde Gönderimlerinde Dikkat Edilecek Hususlar", content:"Ana gövde gönderim süreci." }
+  ];
+  assert.equal(E.searchRecords(r, "ana gövde gönderim süreci", "", {})[0].record.id, "general");
+});
 test("parser supports label-first, code-first and inline code formats", () => {
   const r = { category: "Parça Listesi", title: "Format test", content:
     "- Parça Adı: Hazne | Parça Kodu: 967363-01 | Şeffaf hazne\n" +
