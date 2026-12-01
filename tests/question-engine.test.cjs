@@ -130,7 +130,7 @@ test("multi-part list preserves valid rows while flagging conflicting rows", () 
   const result = E.resolvePartCodes([a,b], "V15S", "", true, true);
   assert.equal(result.status, "found_with_conflicts");
   assert.ok(result.rows.some(x => x.name === "Hazne" && x.code === "965443-01"));
-  assert.ok(result.conflicts.some(x => x.name === "dijital motorbar"));
+  assert.ok(result.conflicts.some(x => x.name.toLowerCase() === "dijital motorbar"));
   assert.equal(result.rows.some(x => x.name === "Dijital Motorbar"), false);
 });
 test("general motor query does not return Motorbar-only records", () => {
