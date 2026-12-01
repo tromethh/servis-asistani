@@ -1455,6 +1455,15 @@ async function runGeneralResearch(ctx){
    ];
    const matched=groups.filter(g=>g.q.some(t=>qnorm.includes(t))&&g.s.some(t=>hay.includes(t)));
    if(matched.length>=2)return true;
+   // Renk karşılaştırmalarında Türkçe/İngilizce renk karşılıklarını eşdeğer say.
+   // Backend'den gelen "blue/purple filter" kaydı, mavi/mor sözcükleri birebir
+   // bulunmadığı için ön yüzde ikinci kez elenmemeli.
+   const filterColorComparison=/(?:mavi.*mor|mor.*mavi)/.test(qnorm)&&/filtre|filter/.test(qnorm);
+   if(filterColorComparison){
+    const hasFilterContext=/filtre|filter|hepa/.test(hay);
+    const hasRequestedColor=/mavi|mor|blue|purple/.test(hay);
+    return hasFilterContext&&hasRequestedColor;
+   }
    // Kısa Türkçe teknik terimleri de eşleştir (mavi, mor, filtre gibi).
    const useful=queryTerms.filter(t=>t.length>=3);
    const matchedUseful=useful.filter(t=>hay.includes(t));
