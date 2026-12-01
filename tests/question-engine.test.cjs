@@ -98,6 +98,7 @@ test("uploaded FS Q&A in Sorulan Sorular remains factual knowledge", () => {
   const generated = { id:"nova_q_1", category:"Sorulan Sorular", group:"Soru-Cevap", title:"V12 hazne kodu", content:"SORU: V12 hazne kodu? YANIT: 965272-01" };
   assert.equal(E.isHistoryRecord(fs), false);
   assert.equal(E.isHistoryRecord(generated), true);
+  assert.ok(E.searchRecords([fs], "V12 hazne contası", "V12", {}).some(x => x.record.id === "rec_fs_1"));
 });
 test("negative generated Q&A history is recognized and excluded from evidence", () => {
   assert.equal(E.isNegativeHistory(records[3]), true);
