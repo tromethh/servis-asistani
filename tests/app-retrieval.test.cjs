@@ -88,3 +88,53 @@ test("expanded search fuses AI paraphrases so matching FS records outrank generi
   );
   assert.equal(result[0].id, "fs");
 });
+
+
+test("V12 filter-care evidence reaches AI assessment instead of forced web research", async () => {
+  let called = false;
+  const assess = appFunction(
+    "async function assessKnowledge",
+    "function detectPartType",
+    ["callAI","parseJSON","recordContext","window"],
+    [
+      async () => { called=true; return JSON.stringify({decision:"answer",reason:"V12 bakım kaydı yeterli."}); },
+      JSON.parse,
+      () => "V12 filtre bakım kaydı",
+      { DysonQuestionEngine:E }
+    ]
+  );
+  const record = {
+    id:"v12-care",category:"Bakım",group:"V12",title:"V12 Filtre Bakım Rehberi",
+    content:"Filtre ayda bir duru soğuk suyla yıkanmalıdır. Yıkanan parça 24 saat oda sıcaklığında kurutulmalıdır."
+  };
+  const result = await assess("V12 filtresi nasıl temizlenir","V12",[record],"",[]);
+  assert.equal(result.decision,"answer");
+  assert.equal(called,true);
+});
+
+test("incomplete V12 maintenance evidence routes to research without calling the model", async () => {
+  let called = false;
+  const assess = appFunction(
+    "async function assessKnowledge",
+    "function detectPartType",
+    ["callAI","parseJSON","recordContext","window"],
+    [
+      async () => { called=true; return JSON.stringify({decision:"answer"}); },
+      JSON.parse,
+      () => "yetersiz kayıt",
+      { DysonQuestionEngine:E }
+    ]
+  );
+  const record = {id:"v12-weak",category:"Bakım",group:"V12",title:"V12 Filtre",content:"Filtreyi kontrol edin."};
+  const result = await assess("V12 filtresi nasıl temizlenir","V12",[record],"",[]);
+  assert.equal(result.decision,"research");
+  assert.equal(called,false);
+});
+
+test("answer routing no longer overrides KB evidence for repair, V12 care or robot mapping", () => {
+  assert.doesNotMatch(appSource,/const\s+v12FilterCareQuestion\s*=/);
+  assert.doesNotMatch(appSource,/const\s+paidRepairQuestion\s*=/);
+  assert.doesNotMatch(appSource,/const\s+robotMappingQuestion\s*=/);
+  assert.doesNotMatch(appSource,/const\s+warrantyRepairQuestion\s*=/);
+  assert.match(appSource,/await assessKnowledge\(context\.effectiveQuestion,model,matches,context\.historyText,photoParts\)/);
+});
