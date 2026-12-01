@@ -1,9 +1,11 @@
 name: Question engine regression tests
 on:
   push:
-    branches: [main, repair/question-engine-overhaul]
+    branches: [main, repair/question-engine-overhaul, repair/semantic-retrieval-final]
     paths:
       - "question-engine.js"
+      - "app.js"
+      - "index.html"
       - "tests/**"
       - ".github/workflows/question-engine-tests.yml"
   pull_request:

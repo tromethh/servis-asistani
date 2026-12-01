@@ -1,0 +1,90 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const engineSource = fs.readFileSync(path.join(__dirname, "..", "question-engine.js"), "utf8");
+const appSource = fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8");
+const E = new Function(engineSource + ";return globalThis.DysonQuestionEngine;")();
+
+function appFunction(name, endMarker, parameters, values) {
+  const start = appSource.indexOf(name);
+  const end = appSource.indexOf(endMarker, start);
+  assert.ok(start >= 0 && end > start, "Could not locate " + name);
+  const identifier = name.slice(name.lastIndexOf("function ") + 9);
+  return new Function(...parameters, appSource.slice(start, end) + ";return " + identifier + ";")(...values);
+}
+
+test("AI query interpretation returns bounded semantic search phrases", async () => {
+  const callParts = [];
+  const interpret = appFunction(
+    "async function interpretCustomerQuery",
+    "function searchRecords",
+    ["callAI", "parseJSON", "window"],
+    [
+      async parts => {
+        callParts.push(parts);
+        return JSON.stringify({
+          search_queries: [
+            "üst gövde kapağı çatlağı garanti sonrası ücretli onarım",
+            "main body housing cracked out of warranty repair",
+            "üst gövde kapağı çatlağı garanti sonrası ücretli onarım"
+          ],
+          component: "üst gövde kapağı",
+          issue: "çatlak",
+          intent: "warranty_repair"
+        });
+      },
+      JSON.parse,
+      { DysonQuestionEngine: E }
+    ]
+  );
+  const imagePart = { inline_data: { mime_type: "image/jpeg", data: "test" } };
+  const result = await interpret("Üst taraftaki plastik parça çatladı, garanti bitti.", "Önceki konuşmada V12 modeli açıkça belirtilmişti.", [imagePart]);
+  assert.deepEqual(result.search_queries, [
+    "üst gövde kapağı çatlağı garanti sonrası ücretli onarım",
+    "main body housing cracked out of warranty repair"
+  ]);
+  assert.equal(result.component, "üst gövde kapağı");
+  assert.equal(result.issue, "çatlak");
+  assert.equal(callParts[0][0], imagePart);
+  assert.match(callParts[0][1].text, /ÖNCEKİ KONUŞMA BAĞLAMI/i);
+});
+
+test("semantic query interpretation failure safely falls back to original search", async () => {
+  const interpret = appFunction(
+    "async function interpretCustomerQuery",
+    "function searchRecords",
+    ["callAI", "parseJSON", "window"],
+    [async () => { throw new Error("provider unavailable"); }, JSON.parse, { DysonQuestionEngine: E }]
+  );
+  const result = await interpret("Motor arızası için ücretli servis", "", []);
+  assert.deepEqual(result.search_queries, []);
+  assert.equal(result.intent, "general");
+  assert.match(result.interpretationError, /provider unavailable/);
+});
+
+test("expanded search fuses AI paraphrases so matching FS records outrank generic records", () => {
+  const records = [
+    { id: "generic", category: "Süreçler", group: "Geneli", title: "Garanti Süresi Dolan Cihaz İçin Ücretli Destek Süreci", content: "Garanti süresi sona eren cihazlarda ücretli servis değerlendirmesi yapılır." },
+    { id: "fs", category: "Süreçler", group: "Geneli", title: "Üst Gövde Kapağı Çatlağı ve Ücretli Onarım Süreci", content: "FS: Müşteri cihazının üst gövde kapağının çatladığını ve garantisinin bittiğini bildirdi. Fotoğrafla hasar değerlendirilir; ücretli onarım süreci hakkında bilgi verilir." }
+  ];
+  const expanded = appFunction(
+    "function expandedRecordSearch",
+    "function showNoResult",
+    ["window", "state"],
+    [{ DysonQuestionEngine: E }, { records }]
+  );
+  const result = expanded(
+    "Üst tarafındaki plastik parça çatladı, garanti bitti. Ne yapmalıyım?",
+    "",
+    {
+      search_queries: [
+        "üst gövde kapağı çatlağı garanti süresi bitmiş ücretli onarım süreci",
+        "main body housing cracked out of warranty paid repair",
+        "üst gövde plastik kapak hasarı servis değerlendirmesi"
+      ]
+    }
+  );
+  assert.equal(result[0].id, "fs");
+});
