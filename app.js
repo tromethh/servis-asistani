@@ -1588,7 +1588,7 @@ function resolveMultiPartCodeList(question,matches){
  const listIntent=/(?:kodlar|kodları|listesi|liste|tüm parçalar|hepsi|tamamı)/i.test(question);
  if(!E||!model||!listIntent)return '';
  const type=detectPartType(question);
- const result=E.resolvePartCodes(state.records||matches||[],model,type,!type,true);
+ const result=E.resolvePartCodes(state.records||matches||[],model,type,!type,true,resolvePartVariantHint(q));
  if(result.status==='clarify'||result.status==='conflict')return result.question||'Kayıtlarda çelişki var. Cihazınızın tam ürün adını paylaşır mısınız?';
  if(result.status!=='found'&&result.status!=='found_with_conflicts')return '';
  const list=result.rows.map(row=>row.name+' · '+row.code+(type==='filtre'&&row.description?' ('+row.description.slice(0,100)+')':'')+(row.compatibilityNote?' ('+row.compatibilityNote+')':'')).join('\n');
@@ -1613,6 +1613,14 @@ function resolveFilterComparison(matches){
  }
  return '';
 }
+function resolvePartVariantHint(question){
+ const E=window.DysonQuestionEngine;
+ const q=E?E.normalizeText(question):String(question||'').toLowerCase();
+ if(/v8.*cyclone|cyclone.*v8/.test(q))return 'cyclone';
+ if(/v10.*konical|konical.*v10/.test(q))return 'konical';
+ if(/v10.*submarine|submarine.*v10/.test(q))return 'submarine';
+ return '';
+}
 function resolvePartDetails(question,effectiveQuestion,matches){
  const E=window.DysonQuestionEngine;
  const q=String(question||''),context=String(effectiveQuestion||'');
@@ -1632,7 +1640,7 @@ function resolvePartDetails(question,effectiveQuestion,matches){
   if(exact){type=type||detectPartType(exact.row.name);code=queryCode;}
  }
  if(type&&model&&!code&&E){
-  const result=E.resolvePartCodes(source,model,type,false);
+  const result=E.resolvePartCodes(source,model,type,false,false,resolvePartVariantHint(q));
   if(result.status==='clarify'||result.status==='conflict')ambiguousMessage=result.question;
   else if(result.status==='found'){
    let rows=result.rows;
