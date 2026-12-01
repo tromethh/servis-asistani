@@ -261,6 +261,7 @@ function search(records,q,model,opts){
   terms.forEach(t=>{if(hay.has(t))df.set(t,(df.get(t)||0)+1);});
  });
  const ranked=[],qnorm=norm(q);
+ const strictModelIntent=!!model&&(isPartCodeIntent(q)||isMaintenanceIntent(q));
  const asksMotorGeneral=/\bmotor\b/.test(qnorm)&&!/motorbar|motorhead/.test(qnorm);
  pool.forEach(r=>{
   const identity=norm(String(r.title||"")+" "+String(r.group||""));
@@ -269,7 +270,8 @@ function search(records,q,model,opts){
   if(negativeHistory(r)||(hist&&!opts.includeHistory))return;
   const primaryModels=models(String(r.title||"")+" "+String(r.group||""));
   if(model&&!modelMatch(r,model,false))return;
-  if(model&&primaryModels.length&&!modelMatch(r,model,true))return;
+  if(model&&strictModelIntent&&!modelMatch(r,model,true))return;
+  if(model&&!strictModelIntent&&primaryModels.length&&!modelMatch(r,model,true))return;
   const titleTokens=new Set(tok(r.title)),groupTokens=new Set(tok(r.group)),contentTokens=new Set(tok(r.content));
   const qdata=hist?qa(r):null,questionTokens=new Set(tok(qdata?.question||""));
   if(asksMotorGeneral&&/motorbar|motorhead/.test(norm(String(r.title||"")+" "+String(r.group||""))))return;
