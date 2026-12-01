@@ -1277,9 +1277,10 @@ openQuestionCrop(f);
 
 function extractDysonModel(text){
 const s=String(text||'').toLocaleUpperCase('tr-TR').replace(/\s+/g,' ');
-const consumer=s.match(/\b(V\s?\d{1,2}|GEN\s?5)\b/i);
-const service=s.match(/\bSV\s?\d{2,3}\b/i);
-const product=s.match(/\b(?:WP|HP|PH|BP|TP|AM|DP|HD|HS|AB|ER|RB)\s?\d{2,3}[A-Z]?\b/i);
+ // Model kodundan sonra harf gelmesine izin ver: SV55HAZNE, V12FİLTRE.
+ const consumer=s.match(/\b(V\s?\d{1,2}|GEN\s?5)(?!\d)/i);
+ const service=s.match(/\bSV\s?\d{2,3}(?!\d)/i);
+ const product=s.match(/\b(?:WP|HP|PH|BP|TP|AM|DP|HD|HS|AB|ER|RB)\s?\d{2,3}[A-Z]?(?!\d)/i);
 const raw=(consumer?.[1]||service?.[0]||product?.[0]||'').replace(/\s+/g,'').toUpperCase();
 if(!raw)return '';
 const aliases={'SV20':['SV20','V12'],'V12':['SV20','V12'],'SV22':['SV22','V15'],'V15':['SV22','V15'],'SV53':['V16','SV53'],'V16':['V16','SV53'],'SV55':['SV55','V8','V8 CYCLONE'],'V8':['SV55','V8','V8 CYCLONE'],'SV58':['SV58','V10'],'V10':['SV58','V10'],'SV23':['SV23','GEN5','GEN 5'],'GEN5':['SV23','GEN5','GEN 5']};
@@ -1321,7 +1322,10 @@ return {model,effectiveQuestion,historyText,generalStockInventory};
 }
 
 function normalizeSearchText(value){
- return String(value||'').toLocaleLowerCase('tr-TR').normalize('NFD')
+ return String(value||'')
+  // Müşteri mesajlarında model ve parça adı bitişik yazılabiliyor: SV55HAZNE, V12FİLTRE.
+  .replace(/\b(SV\s?\d{2,3}|V\s?\d{1,2}|GEN\s?5)(?=[A-ZÇĞİÖŞÜ])/gi,'$1 ')
+  .toLocaleLowerCase('tr-TR').normalize('NFD')
   .replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i')
   .replace(/[^a-z0-9]+/g,' ').replace(/\s+/g,' ').trim();
 }
