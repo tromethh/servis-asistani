@@ -110,6 +110,36 @@ test("nested OCR JSON metadata is unwrapped", () => {
 test("nested OCR record is searchable by its real subject", () => {
   assert.equal(E.searchRecords(records, "ana gövde gönderim süreci", "", {})[0].record.id, "ocr");
 });
+test("parser reads multi-line FS table rows", () => {
+  const r = { id:"pencil", category:"Parça Kodları", group:"PencilVac (SV50)", title:"PencilVac (SV50) Parça Kodları Listesi", content:
+    "Tablo Başlığı: PencilVac (SV50)\n1. Parça Adı: Hazne\n   Parça Kodu: 974280-01\n   Açıklama: Tozların tutulduğu bölüm\n\n2. Parça Adı: Filtre\n   Parça Kodu: 974281-01\n   Açıklama: Tozları içine hapseder"
+  };
+  const rows = E.parsePartCodeRows(r);
+  assert.deepEqual(rows.map(x => x.code), ["974280-01","974281-01"]);
+  assert.equal(rows[0].name, "Hazne");
+});
+test("parser ignores a code explicitly marked as not to be used", () => {
+  const r = { id:"warning", category:"Parça Kodları", title:"SV47 Parça Listesi", content:
+    "- Dijital Motorbar | 974950-01 | 974714-01 parça kodlarıyla ilerlenmemelidir."
+  };
+  assert.deepEqual(E.parsePartCodeRows(r).map(x => x.code), ["974950-01"]);
+});
+test("multi-part list preserves valid rows while flagging conflicting rows", () => {
+  const a = { id:"sv47a", category:"Parça Kodları", group:"V15s (SV47)", title:"V15s (SV47) Parça Listesi", content:"Hazne | 965443-01 | Toz haznesi\nDijital Motorbar | 974950-01 | Motorlu başlık" };
+  const b = { id:"sv47b", category:"Parça Kodları", group:"SV47", title:"SV47 Parça Kodları", content:"Hazne | 965443-01 | Toz haznesi\nDijital Motorbar | 974714-01 | Uyarı" };
+  const result = E.resolvePartCodes([a,b], "V15S", "", true, true);
+  assert.equal(result.status, "found_with_conflicts");
+  assert.ok(result.rows.some(x => x.name === "Hazne" && x.code === "965443-01"));
+  assert.ok(result.conflicts.some(x => x.name === "dijital motorbar"));
+  assert.equal(result.rows.some(x => x.name === "Dijital Motorbar"), false);
+});
+test("general motor query does not return Motorbar-only records", () => {
+  const r = [
+    { id:"motorbar", category:"Süreçler", group:"Geneli", title:"Garanti Süresi Biten Motorbar Başlık İçin Ücretli Destek Süreci", content:"Motorbar başlık arızası." },
+    { id:"motor", category:"Süreçler", group:"Geneli", title:"Garanti Süresi Dolan Cihaz İçin Ücretli Destek Süreci", content:"Motor arızası olan cihazın ücretli servis süreci." }
+  ];
+  assert.equal(E.searchRecords(r, "motor arızası ücretli tamir", "", {})[0].record.id, "motor");
+});
 test("parser supports label-first, code-first and inline code formats", () => {
   const r = { category: "Parça Listesi", title: "Format test", content:
     "- Parça Adı: Hazne | Parça Kodu: 967363-01 | Şeffaf hazne\n" +
