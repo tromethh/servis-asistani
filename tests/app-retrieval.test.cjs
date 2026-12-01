@@ -199,11 +199,11 @@ test("general research strips phone numbers and prices absent from its sources",
     []
   );
   const unsafe = sanitize("Dyson'u 444 444 444 numarasından arayın. Ücret 1.500 TL.", "Kaynakta telefon ve fiyat bilgisi bulunmuyor.");
-  assert.doesNotMatch(unsafe, /444\\s+444\\s+444/);
-  assert.doesNotMatch(unsafe, /1\\.500\\s*TL/i);
-  assert.match(unsafe, /doğrulanmış telefon numarası bulunmuyor/i);
-  assert.match(unsafe, /doğrulanmış fiyat bulunmuyor/i);
+  assert.equal(unsafe.includes("444 444 444"), false);
+  assert.equal(unsafe.includes("1.500 TL"), false);
+  assert.ok(unsafe.includes("doğrulanmış telefon numarası bulunmuyor"));
+  assert.ok(unsafe.includes("doğrulanmış fiyat bulunmuyor"));
   const grounded = sanitize("Dyson'u 444 444 444 numarasından arayın. Ücret 1.500 TL.", "İletişim: 444 444 444. Servis ücreti: 1.500 TL.");
-  assert.match(grounded, /444 444 444/);
-  assert.match(grounded, /1\\.500 TL/);
+  assert.ok(grounded.includes("444 444 444"));
+  assert.ok(grounded.includes("1.500 TL"));
 });
