@@ -1695,14 +1695,35 @@ function resolvePartDetails(question,effectiveQuestion,matches){
    if(matchedType){type=matchedType;recordCode=queryCode;break;}
   }
  }
- if(type&&!recordCode){
+ let ambiguousMessage='';
+ if(type&&model){
+  const sourceRecords=Array.isArray(state.records)?state.records:partRecords;
+  const candidates=sourceRecords.filter(record=>isPartCodeRecord(record)&&recordPrimaryModelMatches(record,model))
+   .map(record=>{
+    const terms=partTypeTerms(type).map(normalizeSearchText);
+    const rows=parsePartCodeRows(record).filter(row=>{
+     const name=normalizeSearchText(row.name);
+     return terms.some(term=>name===term||name.startsWith(term+' ')||name.includes(term));
+    });
+    return {record,codes:[...new Set(rows.map(row=>row.code))].sort()};
+   }).filter(item=>item.codes.length);
+  const signatures=new Set(candidates.map(item=>item.codes.join('|')));
+  if(signatures.size>1){
+   const titles=[...new Set(candidates.map(item=>item.record.title).filter(Boolean))];
+   ambiguousMessage='Bu model koduyla birden fazla ürün varyantında farklı '+type+' kodları kayıtlı ('+titles.join(' / ')+'). Cihazınız V8 Cyclone mı, V10 Konical mı?';
+   recordCode='';
+  }else if(candidates.length){
+   recordCode=candidates[0].codes.join(' / ');
+  }
+ }
+ if(type&&!recordCode&&!ambiguousMessage){
   for(const record of partRecords){
    if(model&&!recordPrimaryModelMatches(record,model))continue;
    recordCode=extractPartCodeFromRecord(record,type);
    if(recordCode)break;
   }
  }
- return {type:type||'',code:recordCode,model};
+ return {type:type||'',code:recordCode,model,ambiguousMessage};
 }
 function addSuggestedQuestions(bubble,question,answer,model,matches,webContext=''){
  const holder=document.createElement('div');holder.className='suggested-questions';
@@ -2015,6 +2036,14 @@ async function sendQuestion(){
     setBubbleAnswer(loading,answer);
     state.chat.push({q,answer,model:'',effectiveQuestion:context.effectiveQuestion,partType:details.type,partCode:''});
     const saved=loadJSON('nova_chat',[]);saved.push({q,answer,model:'',effectiveQuestion:context.effectiveQuestion,partType:details.type,partCode:'',at:new Date().toISOString()});saveJSON('nova_chat',saved.slice(-30));
+    return;
+   }
+   if(details.ambiguousMessage){
+    const answer=details.ambiguousMessage;
+    setBubbleAnswer(loading,answer);loading.classList.add('no-result-card');
+    state.chat.push({q,answer,model,effectiveQuestion:context.effectiveQuestion,partType:details.type,partCode:''});
+    const saved=loadJSON('nova_chat',[]);saved.push({q,answer,model,effectiveQuestion:context.effectiveQuestion,partType:details.type,partCode:'',at:new Date().toISOString()});saveJSON('nova_chat',saved.slice(-30));
+    attachAnswerFeedback(loading,q,answer,matches[0]||null);
     return;
    }
    if(!details.code){
