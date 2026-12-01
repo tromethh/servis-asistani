@@ -2,9 +2,10 @@
 "use strict";
 const ALIASES={SV20:["SV20","V12"],V12:["V12","SV20","SV26","SV30","SV34","SV35","SV46"],SV22:["SV22","V15"],V15:["V15","SV22"],SV47:["SV47","V15S"],V15S:["V15S","SV47"],SV53:["SV53","V16"],V16:["V16","SV53"],SV55:["SV55","V8","V8 CYCLONE"],V8:["V8","SV55","V8 CYCLONE"],SV58:["SV58","V10"],V10:["V10","SV58"],SV23:["SV23","GEN5","GEN 5"],GEN5:["GEN5","GEN 5","SV23"],SV51:["SV51","V11 ADVANCED"],V11:["V11","SV51","SV14","SV15","SV17","SV28"]};
 const STOP=new Set(["ve","ile","bir","bu","su","şu","o","ne","nasıl","nasil","nedir","mi","mı","mu","mü","için","icin","bana","benim","dyson","cihaz","cihazım","cihazim","model","fark","farkı","farki","hakkında","hakkinda","lütfen","lutfen","acaba","var"]);
-const SYN={filtre:["filter","hepa","ön filtre","arka filtre","pre filter"],hazne:["toz haznesi","şeffaf hazne","dust bin","dustbin"],boru:["uzatma borusu","wand","tube"],başlık:["motorhead","motorbar","fluffy","submarine","floor head"],batarya:["pil","battery"],mavi:["blue"],mor:["purple"],çatlak:["kırık","kırıldı","çatladı","hasar"],esneme:["gevşek","oynuyor","sallanıyor","boşluk"],haritalandırma:["haritalama","harita","mapping"],bağlanma:["eşleştirme","bağlama","connect","pair"]};
+const SYN={filtre:["filter","hepa","ön filtre","arka filtre","pre filter","filter cleaning","filter wash","temizlik","wash","clean"],hazne:["toz haznesi","şeffaf hazne","dust bin","dustbin"],boru:["uzatma borusu","wand","tube"],başlık:["motorhead","motorbar","fluffy","submarine","floor head"],batarya:["pil","battery"],mavi:["blue"],mor:["purple"],çatlak:["kırık","kırıldı","çatladı","hasar"],esneme:["gevşek","oynuyor","sallanıyor","boşluk"],haritalandırma:["haritalama","harita","mapping"],bağlanma:["eşleştirme","bağlama","connect","pair"],temizlik:["temizle","clean","cleaning","wash","yıka","rinse","dry"],temizle:["temizlik","clean","cleaning","wash","yıka"]};
 function norm(v){return String(v||"").replace(/\b(SV\s?\d{2,3}|V\s?\d{1,2}[A-Z]?|GEN\s?5)(?=[A-ZÇĞİÖŞÜ])/gi,"$1 ").toLocaleLowerCase("tr-TR").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/ı/g,"i").replace(/[^a-z0-9]+/g," ").replace(/\s+/g," ").trim();}
-function tok(v){return norm(v).split(" ").filter(t=>t.length>1&&!STOP.has(t));}
+const STEM={filtresi:"filtre",filtreyi:"filtre",filtrenin:"filtre",filtreler:"filtre",filtreleri:"filtre",haznesi:"hazne",hazneyi:"hazne",haznenin:"hazne",basligi:"baslik",basligini:"baslik",basliklari:"baslik",bataryasi:"batarya",bataryayi:"batarya",parcasi:"parca",parcanin:"parca",kodlari:"kod",kodunu:"kod",kodu:"kod",temizlenir:"temizlik",temizlenmesi:"temizlik",temizligi:"temizlik",temizligini:"temizlik",temizleme:"temizlik",temizlemek:"temizlik",yikanir:"yika",yikama:"yika",yikayin:"yika",garantisi:"garanti",garantinin:"garanti",motorunda:"motor",motoru:"motor",ucretli:"ucret",tamiri:"tamir",tamirini:"tamir",uygulamasini:"uygulama",uygulamasi:"uygulama",baglayabilirim:"bagla",baglanir:"bagla",baglanmiyor:"bagla",haritalandirilir:"haritalandirma",haritalama:"haritalandirma",haritalandirmak:"haritalandirma"};
+function tok(v){return norm(v).split(" ").map(t=>STEM[t]||t).filter(t=>t.length>1&&!STOP.has(t));}
 function models(v){const s=String(v||"").toLocaleUpperCase("tr-TR"),out=[],re=/(?:^|[^A-Z0-9])(SV\s?\d{2,3}|V\s?\d{1,2}[A-Z]?|GEN\s?5|(?:WP|HP|PH|BP|TP|AM|DP|HD|HS|AB|ER|RB)\s?\d{2,3}[A-Z]?)(?=$|[^A-Z0-9])/g;let m;while((m=re.exec(s))!==null){const x=m[1].replace(/\s+/g,"");if(!out.includes(x))out.push(x);} (s.match(/(?:SV\d{2,3}|V\d{1,2}[A-Z]?|GEN5)(?=[A-ZÇĞİÖŞÜ])/g)||[]).forEach(x=>{if(!out.includes(x))out.push(x);});return out;}
 function aliases(m){const k=String(m||"").toUpperCase().replace(/\s+/g,"");return [...new Set((ALIASES[k]||[k]).concat([k]).map(norm).filter(Boolean))];}
 function unwrap(r){const o=Object.assign({},r||{});let c=String(o.content||"");for(let i=0;i<3;i++){try{const p=JSON.parse(c);if(typeof p==="string"){c=p;continue;}if(p&&typeof p==="object"){if(p.title&&(!o.title||/^image[-_ ]?crop|^img[_-]/i.test(o.title)))o.title=p.title;if(p.category&&(!o.category||o.category==="Genel"))o.category=p.category;if(p.group&&(!o.group||o.group==="Geneli"))o.group=p.group;if(typeof p.content==="string"){c=p.content;continue;}}}catch{}break;}o.content=c;return o;}
@@ -24,7 +25,44 @@ function resolveParts(records,model,type,all){const c=(records||[]).map(unwrap).
 function explicitContinuation(q){const s=norm(q);return /^(peki|ya|bunun|buna|ondan|stok|stokta|mevcut|var mi|hangisi|ikisi|her ikisi)\b/.test(s)||/^(bu cihaz|bu model|bu parca|bu konuda|onceki sorum|az onceki)\b/.test(s);}
 function conversationModel(q,h){const e=models(q);if(e.length)return e[0];if(!explicitContinuation(q)||!Array.isArray(h))return "";for(let i=h.length-1;i>=0;i--){const x=h[i]||{},m=models(x.model||x.effectiveQuestion||x.q||"");if(m.length)return m[0];}return "";}
 function expand(q){const orig=tok(q),all=new Set(orig);orig.forEach(t=>Object.keys(SYN).forEach(k=>{if(norm(k)===t)SYN[k].forEach(v=>tok(v).forEach(x=>all.add(x)));}));return {orig,all:[...all]};}
-function search(records,q,model,opts){opts=opts||{};const x=expand(q),query=norm(q),pool=(records||[]).map(unwrap),df=new Map();pool.forEach(r=>{const h=norm([r.title,r.group,r.category,r.content].join(" "));new Set(x.all.filter(t=>h.includes(t))).forEach(t=>df.set(t,(df.get(t)||0)+1));});const ranked=[];pool.forEach(r=>{if(negativeHistory(r))return;const hist=history(r),qaData=hist?qa(r):null,title=norm(r.title),group=norm(r.group),content=norm(r.content),qtitle=norm(qaData?.question||"");let score=0,matched=0,orig=0;x.all.forEach(t=>{const idf=1+Math.log((pool.length+1)/((df.get(t)||0)+1));let hit=false;if(title.includes(t)){score+=10*idf;hit=true;}else if(group.includes(t)){score+=6*idf;hit=true;}else if(qtitle.includes(t)){score+=4*idf;hit=true;}else if(content.includes(t)){score+=2.2*idf;hit=true;}if(hit){matched++;if(x.orig.includes(t))orig++;}});if(x.orig.length)score+=orig/x.orig.length*12;if(x.orig.length>1&&orig===x.orig.length)score+=8;if(query&&title.includes(query))score+=24;if(query&&group.includes(query))score+=14;if(model)score+=modelMatch(r,model,!!opts.strictModel)?22:(opts.strictModel?-100:-18);if(opts.partOnly)score+=partRecord(r)?8:-100;if(hist)score-=35;if(matched||score>0)ranked.push({record:r,score,matched,history:hist});});return ranked.sort((a,b)=>b.score-a.score).slice(0,24);}
+function search(records,q,model,opts){
+ opts=opts||{};
+ const expanded=expand(q),terms=expanded.all,original=expanded.orig,query=original.join(" ");
+ const pool=(records||[]).map(unwrap),df=new Map();
+ pool.forEach(r=>{
+  const hay=tok([r.title,r.group,r.category,r.content].join(" ")).join(" ");
+  new Set(terms.filter(t=>hay.includes(t))).forEach(t=>df.set(t,(df.get(t)||0)+1));
+ });
+ const ranked=[];
+ pool.forEach(r=>{
+  const hist=history(r);
+  if(negativeHistory(r)||(hist&&!opts.includeHistory))return;
+  const primaryModels=models(String(r.title||"")+" "+String(r.group||""));
+  if(model&&primaryModels.length&&!modelMatch(r,model,true))return;
+  const qdata=hist?qa(r):null;
+  const title=tok(r.title).join(" "),group=tok(r.group).join(" "),content=tok(r.content).join(" "),qtitle=tok(qdata?.question||"").join(" ");
+  let score=0,matched=0,originalMatched=0;
+  terms.forEach(t=>{
+   const idf=1+Math.log((pool.length+1)/((df.get(t)||0)+1));
+   let hit=false;
+   if(title.includes(t)){score+=10*idf;hit=true;}
+   else if(group.includes(t)){score+=6*idf;hit=true;}
+   else if(qtitle.includes(t)){score+=4*idf;hit=true;}
+   else if(content.includes(t)){score+=2.2*idf;hit=true;}
+   if(hit){matched++;if(original.includes(t))originalMatched++;}
+  });
+  if(original.length)score+=originalMatched/original.length*12;
+  if(original.length>1&&originalMatched===original.length)score+=8;
+  if(query&&title.includes(query))score+=24;
+  if(query&&group.includes(query))score+=14;
+  if(model)score+=modelMatch(r,model,true)?22:-18;
+  if(opts.partOnly)score+=partRecord(r)?8:-100;
+  if(hist)score-=35;
+  if(matched||score>0)ranked.push({record:r,score,matched,history:hist});
+ });
+ return ranked.sort((a,b)=>b.score-a.score).slice(0,24);
+}
+
 function evidence(ranked,max){const limit=Math.max(1200,Math.min(Number(max)||9000,9000)),out=[];let used=0;(ranked||[]).filter(x=>{const r=x.record||x;return !x.history&&!negativeHistory(r);}).slice(0,7).forEach((x,i)=>{const r=unwrap(x.record||x),head="[KAYNAK "+(i+1)+"] "+(r.title||"Başlıksız")+"\nKategori: "+(r.category||"")+" / "+(r.group||"")+"\n",body=String(r.content||"").replace(/\\r\\n/g,"\n").replace(/\\n/g,"\n").trim(),n=Math.max(0,limit-used-head.length-100);if(!n)return;const block=head+(body.length>n?body.slice(0,n)+"…":body);if(used+block.length<=limit){out.push(block);used+=block.length+10;}});return out.join("\n\n---\n\n")||"İlgili doğrulanmış kayıt bulunamadı.";}
 return {normalizeText:norm,tokens:tok,extractModels:models,aliasesFor:aliases,unwrapRecord:unwrap,modelMatches:modelMatch,isHistoryRecord:history,isNegativeHistory:negativeHistory,parseQuestionAnswer:qa,isPartRecord:partRecord,parsePartCodeRows:parseRows,detectPartType:detectPartType,partRowsForType:rowsFor,productVariant:variant,resolvePartCodes:resolveParts,isExplicitContinuation:explicitContinuation,resolveConversationModel:conversationModel,searchRecords:search,buildEvidenceContext:evidence};
 });
