@@ -1484,6 +1484,9 @@ const E=window.DysonQuestionEngine;
 if(E?.isMaintenanceIntent(question)&&!E.hasProceduralEvidence(matches,question)){
  return {decision:'research',reason:'Bilgi bankasında bu bakım sorusu için uygulanabilir adımlar yeterince doğrulanmadı.'};
 }
+if((E?.isMyDysonConnectIntent(question)||E?.isRobotMappingIntent(question))&&!E.hasSetupEvidence(matches,question)){
+ return {decision:'research',reason:'Bilgi bankasında bu kurulum sorusu için doğrulanmış bağlantı/haritalama adımları bulunamadı.'};
+}
 const prompt=`Görevin: Kullanıcının gerçek müşteri şikâyetini ve kastettiği parçayı, gerekirse fotoğrafı ve önceki konuşmayı da dikkate alarak anla. Sadece aşağıdaki bilgi bankası kayıtlarıyla güvenilir biçimde cevaplayıp cevaplayamayacağını değerlendir.
 JSON dışında hiçbir şey yazma. Şema:
 {"decision":"answer|research|clarify","reason":"kısa gerekçe","clarifying_question":"gerekiyorsa tek soru"}
@@ -1946,6 +1949,19 @@ function resolvePartStockRecap(question){
   return '• '+p.name+' · '+p.code+' — '+status;
  }).join('\n');
 }
+function resolveRobotMappingModelClarification(question,matches){
+ const E=window.DysonQuestionEngine;
+ if(!E?.isRobotMappingIntent(question))return '';
+ const q=E.normalizeText(question);
+ if(/360 vis nav|spot.?scrub|spot scrub ai/.test(q))return '';
+ const labels=new Set();
+ (matches||[]).forEach(record=>{
+  const text=E.normalizeText(String(record.title||'')+' '+String(record.group||''));
+  if(text.includes('360 vis nav'))labels.add('Dyson 360 Vis Nav');
+  if(text.includes('spot scrub ai')||text.includes('spot scrub'))labels.add('Dyson Spot+Scrub AI');
+ });
+ return labels.size>1?'Haritalandırma adımları modele göre değişiyor. Cihazınız Dyson 360 Vis Nav mı, Spot+Scrub AI mı?':'';
+}
 async function sendQuestion(){
  const q=$('question').value.trim(),photo=state.photo;
  if(!q&&!photo){toast('Sorunuzu yazın veya fotoğraf ekleyin.');return;}
@@ -1982,6 +1998,15 @@ async function sendQuestion(){
   // Yapay zekâ yorumunun tahmin ettiği model aktif modele dönüştürülmez; model yalnızca kullanıcı mesajı veya açık takip bağlamından alınır.
   const researchQuestion=[context.effectiveQuestion,...(interpretation?.search_queries||[])].filter(Boolean).join(' | ');
   let matches=expandedRecordSearch(context.effectiveQuestion,model,interpretation);
+  const robotClarification=resolveRobotMappingModelClarification(q||context.effectiveQuestion,matches);
+  if(robotClarification){
+   const answer=robotClarification;
+   setBubbleAnswer(loading,answer);loading.classList.add('no-result-card');
+   state.chat.push({q,answer,model,effectiveQuestion:context.effectiveQuestion,partType:'',partCode:''});
+   const saved=loadJSON('nova_chat',[]);saved.push({q,answer,model,effectiveQuestion:context.effectiveQuestion,partType:'',partCode:'',at:new Date().toISOString()});saveJSON('nova_chat',saved.slice(-30));
+   attachAnswerFeedback(loading,q,answer,matches[0]||null);
+   return;
+  }
   const partCodeIntent=!!window.DysonQuestionEngine?.isPartCodeIntent(q);
   if(partCodeIntent)matches=matches.filter(isPartCodeRecord).filter(record=>recordPrimaryModelMatches(record,model));
   const nonVacuumProduct=/airblade|supersonic|airwrap|purifier|corrale|airstrait/i.test(q+' '+context.effectiveQuestion);
