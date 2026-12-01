@@ -521,7 +521,7 @@ async function testAllAIProviders(){
  const btn=$('aiStatusRefresh');if(!btn||btn.disabled)return;
  btn.disabled=true;const label=btn.textContent;btn.textContent='Sistem taranıyor…';
  const providers=[['gemini','Google Gemini'],['cloudflare','Cloudflare Workers AI'],['groq','Groq'],['openrouter','OpenRouter']];
- const endpoint=cfg.supabaseUrl.replace(/\\/$/,'')+'/functions/v1/'+(cfg.aiFunction||'servis-ai-generate');
+ const endpoint=cfg.supabaseUrl.replace(/\/$/,'')+'/functions/v1/'+(cfg.aiFunction||'servis-ai-generate');
  const results=await Promise.all(providers.map(async([key,name])=>{
   try{
    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),45000);
