@@ -9,25 +9,18 @@ function tok(v){return norm(v).split(" ").map(t=>STEM[t]||t).filter(t=>t.length>
 function models(v){const s=String(v||"").toLocaleUpperCase("tr-TR"),out=[],re=/(?:^|[^A-Z0-9])(SV\s?\d{2,3}|V\s?\d{1,2}[A-Z]?|GEN\s?5|(?:WP|HP|PH|BP|TP|AM|DP|HD|HS|AB|ER|RB)\s?\d{2,3}[A-Z]?)(?=$|[^A-Z0-9])/g;let m;while((m=re.exec(s))!==null){const x=m[1].replace(/\s+/g,"");if(!out.includes(x))out.push(x);} (s.match(/(?:SV\d{2,3}|V\d{1,2}[A-Z]?|GEN5)(?=[A-ZÇĞİÖŞÜ])/g)||[]).forEach(x=>{if(!out.includes(x))out.push(x);});return out;}
 function aliases(m){const k=String(m||"").toUpperCase().replace(/\s+/g,"");return [...new Set((ALIASES[k]||[k]).concat([k]).map(norm).filter(Boolean))];}
 function extractEmbeddedJson(text){
- const source=String(text||"");
- for(let start=0;start<source.length;start++){
-  if(source[start]!=="{")continue;
-  let depth=0,quoted=false,escaped=false;
-  for(let i=start;i<source.length;i++){
-   const ch=source[i];
-   if(quoted){if(escaped)escaped=false;else if(ch==="\\")escaped=true;else if(ch==='"')quoted=false;continue;}
-   if(ch==='"')quoted=true;
-   else if(ch==="{")depth++;
-   else if(ch==="}"&&--depth===0){
-    try{
-     const value=JSON.parse(source.slice(start,i+1));
-     if(value&&typeof value==="object"&&("content" in value||"title" in value))return value;
-    }catch{}
-    break;
-   }
-  }
- }
- return null;
+ const source=String(text||""),start=source.indexOf("{"),end=source.lastIndexOf("}");
+ if(start<0||end<=start)return null;
+ const block=source.slice(start,end+1);
+ try{return JSON.parse(block);}catch{}
+ const field=name=>{const match=block.match(new RegExp('"'+name+'"\\\\s*:\\\\s*"([^"]*)"'));return match?match[1]:"";};
+ const key=block.indexOf('"content"');
+ if(key<0)return null;
+ const colon=block.indexOf(":",key),valueStart=block.indexOf('"',colon+1),close=block.lastIndexOf('"',block.length-2);
+ if(valueStart<0||close<=valueStart)return null;
+ let body=block.slice(valueStart+1,close);
+ body=body.replace(/\\\\n/g,"\n").replace(/\\"/g,'"').replace(/\\\\\\\\/g,"\\\\");
+ return {title:field("title"),category:field("category"),group:field("group"),content:body};
 }
 function unwrap(r){
  const o=Object.assign({},r||{}),raw=String(o.content||"");
