@@ -48,7 +48,7 @@ test("AI query interpretation returns bounded semantic search phrases", async ()
   assert.equal(result.component, "üst gövde kapağı");
   assert.equal(result.issue, "çatlak");
   assert.equal(callParts[0][0], imagePart);
-  assert.match(callParts[0][1].text, /Önceki konuşma bağlamı/);
+  assert.match(callParts[0][1].text, /ÖNCEKİ KONUŞMA BAĞLAMI/i);
 });
 
 test("semantic query interpretation failure safely falls back to original search", async () => {
