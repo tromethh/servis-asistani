@@ -1622,35 +1622,49 @@ function resolveContextualFilterCodeList(question){
 }
 function parsePartCodeRows(record){
  const rows=[];
- const content=String(record?.content||'');
- for(const line of content.split(/\r?\n/)){
-  const cells=line.split('|').map(x=>x.trim().replace(/^[-*•]\s*/, '')).filter(Boolean);
-  const codeIndex=cells.findIndex(cell=>/\b\d{5,}-\d{2,}\b/.test(cell));
-  if(codeIndex<1)continue;
-  const code=cells[codeIndex].match(/\b\d{5,}-\d{2,}\b/)?.[0]||'';
-  if(!code)continue;
-  let name=cells[0].replace(/^parça\s*adı\s*:\s*/i,'').trim();
-  if(!name||/^(parça adı|parça kodu|uyumlu cihazlar|açıklama)$/i.test(name))continue;
-  // Başlık satırlarını ve model açıklamalarını parça olarak listeleme.
-  if(/^(model|parça adı|parça kodu)$/i.test(name))continue;
-  rows.push({name,code});
+ const cells=String(record?.content||'').split('|').map(x=>x.trim().replace(/^[-*•]\s*/, '')).filter(Boolean);
+ const ignored=/^(model|parça adı|parça kodu|uyumlu cihazlar|açıklama|tablo başlığı)$/i;
+ for(let i=0;i<cells.length-1;i++){
+  const name=cells[i].replace(/^\d+\.\s*parça adı\s*:\s*/i,'').replace(/^parça adı\s*:\s*/i,'').trim();
+  if(!name||ignored.test(name)||/^v\d+\b|^sv\d+\b/i.test(name))continue;
+  const codeMatch=cells[i+1].match(/\b\d{5,}-\d{2,}\b/);
+  if(!codeMatch)continue;
+  rows.push({name:name.replace(/^[-*•]\s*/,''),code:codeMatch[0]});
  }
  return [...new Map(rows.map(row=>[row.name.toLocaleLowerCase('tr-TR')+'|'+row.code,row])).values()];
 }
 function resolveMultiPartCodeList(question,matches){
  const model=extractDysonModel(question);
  if(!model)return '';
- const records=[...new Map((matches||[])
+ // Arama sıralamasında ilk 16 kayıtla sınırlı kalma: model kimliği başlık/grupta
+ // açıkça eşleşen tüm parça kayıtlarını tara. Soru-cevap geçmişi dışarıda kalır.
+ const sourceRecords=Array.isArray(state.records)?state.records:(matches||[]);
+ const records=[...new Map(sourceRecords
   .filter(record=>isPartCodeRecord(record)&&recordPrimaryModelMatches(record,model))
   .map(record=>[record.id,record])).values()];
  const candidates=records.map(record=>({record,rows:parsePartCodeRows(record)})).filter(item=>item.rows.length);
  if(!candidates.length)return '';
- const signatures=new Set(candidates.map(item=>item.rows.map(row=>row.name+'|'+row.code).sort().join(';')));
+ const requestedType=detectPartType(question);
+ const headIntent=/başlık|motorhead|motorbar|fluffy|rulo/i.test(question);
+ const filterIntent=/filtre/i.test(question);
+ const selectedCandidates=candidates.map(item=>{
+  let rows=item.rows;
+  if(headIntent)rows=rows.filter(row=>/başlık|motorhead|motorbar|fluffy|submarine|soft roller|brush|rulo/i.test(row.name));
+  else if(filterIntent)rows=rows.filter(row=>/filtre|filter|hepa/i.test(row.name));
+  else if(requestedType&&requestedType!=='başlık')rows=rows.filter(row=>{
+   const terms=partTypeTerms(requestedType).map(normalizeSearchText);
+   const name=normalizeSearchText(row.name);
+   return terms.some(term=>name===term||name.includes(term));
+  });
+  return {...item,rows};
+ }).filter(item=>item.rows.length);
+ if(!selectedCandidates.length)return '';
+ const signatures=new Set(selectedCandidates.map(item=>item.rows.map(row=>row.name+'|'+row.code).sort().join(';')));
  if(signatures.size>1){
-  const names=candidates.map(item=>item.record.title).filter(Boolean);
-  return 'Bu model koduyla birbiriyle uyuşmayan birden fazla parça listesi kayıtlı: '+[...new Set(names)].join(' / ')+'. Yanlış kod vermemek için cihazınızın ürün adı hangisi?';
+  const names=selectedCandidates.map(item=>item.record.title).filter(Boolean);
+  return 'Bu model koduyla birbiriyle uyuşmayan birden fazla parça listesi kayıtlı: '+[...new Set(names)].join(' / ')+'. Yanlış kod vermemek için cihazınızın ürün adını netleştirelim.';
  }
- const selected=candidates[0];
+ const selected=selectedCandidates[0];
  return selected.rows.map(row=>row.name+' · '+row.code).join('\n');
 }
 function resolveFilterComparison(matches){
