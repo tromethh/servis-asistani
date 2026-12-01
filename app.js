@@ -1849,6 +1849,8 @@ async function sendQuestion(){
      ? {decision:'answer',reason:'İstenen parçaların kodları ayrı ayrı eşleştirildi.'}
     : filterComparison
      ? {decision:'answer',reason:'İki filtre de aynı modelin parça listesinde bulundu.'}
+     : !matches.length
+      ? {decision:'research',reason:'Bilgi Hazinesi’nde eşleşen kayıt yok; önce Dyson Türkiye, sonuç yetersizse genel internet araştırılmalı.'}
      : await assessKnowledge(context.effectiveQuestion,model,matches,context.historyText,photoParts);
   if(assessment.decision==='clarify'){
    const answer=assessment.clarifying_question||'Doğru yönlendirebilmem için cihazın tam modelini paylaşır mısınız?';
