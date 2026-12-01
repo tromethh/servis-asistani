@@ -1296,13 +1296,14 @@ const generalStockInventory=/\b(hangi cihaz(?:lar|ların)|hangi model(?:ler|leri
 const switchesProduct=/airblade|supersonic|airwrap|purifier|corrale|airstrait/i.test(question);
 const recentProductSwitch=[...history].reverse().find(x=>/airblade|supersonic|airwrap|purifier|corrale|airstrait/i.test(String(x?.q||x?.effectiveQuestion||'')));
 const continuingNonVacuum=!switchesProduct&&!!recentProductSwitch&&/\b(bu cihaz|bu ürün|bunun|bu model)/i.test(question);
-const model=explicitModel||(generalStockInventory||switchesProduct||continuingNonVacuum||!shortFollowup?'':(prior?.model||extractDysonModel(prior?.effectiveQuestion||prior?.q||'')));
+
 const contextualPhrase=/\b(bu konuda|aynı konuda|bununla ilgili|bu parçanın|bu parçayla|bu cihazla|bu modelde|ikisi|ikisini|ikisinin|her ikisi|her ikisini)\b/.test(question.toLocaleLowerCase('tr-TR'));
 const shortFollowup=!generalStockInventory&&history.length>0&&(contextualPhrase||(
 question.trim().split(/\s+/).length<=8&&(
 /^(peki|ya|hangisi|bunun|buna|bu|şu|gen\s?5|için|ondan|aynısı|farkı|nasıl|neden|stok|stokta|stoklarda|mevcut|satılıyor|satışta|var mı|bulunuyor mu|kaç para|ne kadar|nerede|uyar mı|uyumlu mu)\b/i.test(question.trim())||
 /\b(stok|stokta|stoklarda|mevcut|satılıyor|satışta|var mı|bulunuyor mu|kaç para|ne kadar|nerede|uyar mı|uyumlu mu|peki|hangisi|bunun|buna)\b/i.test(question)
 )));
+const model=explicitModel||(generalStockInventory||switchesProduct||continuingNonVacuum||!shortFollowup?'':(prior?.model||extractDysonModel(prior?.effectiveQuestion||prior?.q||'')));
 const previousQuestion=String(prior?.effectiveQuestion||prior?.q||'').replace(/\s*\[AKTİF MODEL:[^\]]+\]/gi,'').trim();
 const effectiveQuestion=generalStockInventory
 ? 'TÜM DYSON MODELLERİ İÇİN GENEL YEDEK PARÇA STOK SORGUSU: '+question+' Model veya önceki konuşmadaki cihazla sınırlandırma yapma.'
