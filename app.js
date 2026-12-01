@@ -1687,6 +1687,7 @@ async function runApprovedResearch(ctx){
    {id:'v12',q:['v12','sv20'],s:['v12 detect slim','v12','sv20']}
   ];
   const queryNorm=normalizeResearchText(effectiveQuestion||question);
+  const isV12FilterCareQuestion=/(v12|sv20|sv30|sv46)/.test(queryNorm)&&/(filtre|filter)/.test(queryNorm)&&/(temiz|yika|bakim)/.test(queryNorm);
   const myDysonConnectIntent=/(mydyson|uygulama|app)/.test(queryNorm)&&/(bagla|baglan|eslestir|connect|pair)/.test(queryNorm);
   let relevant=official.filter(r=>{
    let pagePath='';try{pagePath=new URL(r.url).pathname.toLowerCase();}catch{return false;}
@@ -1699,6 +1700,16 @@ async function runApprovedResearch(ctx){
    const genericTokens=relevanceTokens.filter(t=>t.length>=5);
    return genericTokens.length>=2&&genericTokens.filter(t=>hay.includes(t)).length>=2;
   });
+  if(isV12FilterCareQuestion){
+   // V12 filtre bakımı için yalnızca modelin sahiplik/bakım rehberi geçerli kaynaktır.
+   relevant=official.filter(r=>{
+    try{
+     const path=new URL(r.url).pathname.toLowerCase();
+     const content=normalizeResearchText(String(r.content||''));
+     return path.includes('/dyson-v12-detect-slim/owners')&&content.includes('en az ayda bir')&&content.includes('en az 24 saat');
+    }catch{return false;}
+   });
+  }
   if(details.code){
    relevant=official.filter(r=>{
     const exactUrl=String(r.url||'').includes(details.code);
@@ -1724,7 +1735,11 @@ async function runApprovedResearch(ctx){
    if(relevant.length){
     const prompt='Kullanıcının sorusunu yalnızca aşağıdaki resmî Dyson Türkiye sayfalarına dayanarak yanıtla. Bilgi Hazinesi içeriğini kullanma; web yanıtını ayrı tut. Önce doğrudan çözümü ver. Kullanıcı nasıl yapılacağını soruyorsa kaynakta bulunan işlemleri numaralı, uygulanabilir adımlar hâlinde açıkla; sırf kısa olsun diye adımları atlama. Kurulum, bağlantı veya haritalama gibi işlemlerde hazırlık, uygulama adımları, işlem sırasında dikkat edilecekler ve tamamlanma işaretini belirt. Yalnızca kaynakta açıkça anlatılan adımları kullan; eksik adımı tahmin etme. Kaynak yalnızca belirli bir Dyson robot modeline aitse model kapsamını açıkça belirt ve diğer modellere genelleme. Desteklenmeyen kod, stok, uyumluluk veya teknik özellik üretme. Gereksiz giriş yapma.\nSORU: '+effectiveQuestion+'\nMODEL: '+(model||'Belirtilmedi')+'\nDYSON TÜRKİYE KAYNAKLARI:\n'+webContext;
     const initialMyDysonSetupQuestion=/(nasil\s+(?:cihazima|urunume|uygulamaya)?\s*baglayabilirim|uygulamaya\s+nasil\s+baglarim|cihazimi\s+mydyson\s+uygulamasina\s+nasil\s+eklerim)/.test(normalizeResearchText(question));
-    if(myDysonConnectIntent && initialMyDysonSetupQuestion && normalizeResearchText(webContext).includes('seri numarasini manuel olarak girin')){
+    const v12OwnersSource=relevant.find(r=>String(r.url||'').includes('/dyson-v12-detect-slim/owners'));
+    if(isV12FilterCareQuestion && v12OwnersSource){
+     // Dyson Türkiye V12 sahiplik rehberindeki bakım adımlarını doğrudan ve eksiksiz aktar.
+     answer='Dyson V12 Detect Slim (SV20 / SV30 / SV46) filtresi için:\\n\\n1. **Filtreyi çıkarın.** Motorun arkasındaki filtreyi çıkarın.\\n2. **Tozu giderin.** Lavabo veya çöp kutusu üzerinde filtreye hafifçe vurarak gevşek tozları dökün.\\n3. **Ilık suyla yıkayın.** Filtreyi ılık su altında ellerinizle nazikçe yıkayın. Deterjan kullanmayın.\\n4. **Suyla doldurup çalkalayın.** Filtreyi ılık suyla doldurun, açık uçlarını ellerinizle kapatıp kuvvetlice çalkalayın. Kıvrımlı dokusunu bozmayın. Su berrak akana kadar tekrarlayın.\\n5. **Fazla suyu atın.** Filtreyi kuvvetlice sallayın.\\n6. **En az 24 saat kurutun.** Geniş ucu aşağı bakacak şekilde, vantilatör veya açık pencere gibi hava akımı olan yerde tamamen kurutun. Tamamen kurumadan yerine takmayın.\\n\\n**Temizleme sıklığı:** En az ayda bir; yoğun kullanımda daha sık. Bulaşık makinesinde yıkamayın. Kurutma makinesi, mikrodalga veya açık alev kullanmayın.';
+    }else if(myDysonConnectIntent && initialMyDysonSetupQuestion && normalizeResearchText(webContext).includes('seri numarasini manuel olarak girin')){
      // Dyson SSS'sindeki doğrulanmış eşleştirme adımlarını eksiksiz ve sabit sırayla aktar.
      answer='1. Dyson ürününüzün açık olduğundan emin olun.\n2. Telefonunuzda Wi-Fi ve Bluetooth’u etkinleştirin.\n3. MyDyson uygulamasını açın ve ekrandaki bağlantı talimatlarını izleyin.\n4. Ürün uygulamaya bağlı değilse seri numarasını elle girerek veya telefonunuzun kamerasıyla tarayarak ürünü ekleyin.';
     }else{
