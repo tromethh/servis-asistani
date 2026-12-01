@@ -54,7 +54,7 @@ function parseRows(r){
    while(nameIndex>=0&&isHeader(cells[nameIndex]))nameIndex--;
    const name=String(cells[nameIndex]||"").trim();
    if(!name||isHeader(name))continue;
-   const codes=exactCodes(cells[i]);
+   const codes=codesInCell(cells[i]);
    let descIndex=i+1;
    if(isService(cells[descIndex]))descIndex++;
    if(norm(cells[descIndex])===norm(name))descIndex++;
