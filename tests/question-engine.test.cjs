@@ -202,6 +202,12 @@ test("MyDyson pairing questions require actual connection evidence", () => {
   assert.equal(E.hasSetupEvidence(deviceSpecific, "MyDyson uygulamasını cihazıma nasıl bağlayabilirim"), false);
   assert.equal(E.hasSetupEvidence(deviceSpecific, "Spot+Scrub AI cihazımı MyDyson uygulamasına nasıl bağlarım"), true);
 });
+test("third-party brand documents cannot contaminate Dyson model searches", () => {
+  const nurovi = { id:"nurovi", category:"Geneli", group:"Geneli", title:"Nurovi R2 Wash+Dry Teknik Özellikler", content:"MyDyson and filter cleaning notes." };
+  const v12 = { id:"v12-care", category:"Bakım", group:"V12", title:"Dyson V12 Filtre Bakım Rehberi", content:"V12 filtresini soğuk suyla yıkayın ve 24 saat kurutun." };
+  assert.equal(E.modelMatches(nurovi, "V12", false), false);
+  assert.deepEqual(E.searchRecords([nurovi,v12], "V12 filtresi nasıl temizlenir", "V12", {}).map(x => x.record.id), ["v12-care"]);
+});
 test("general main-body process ranks above a region-specific record", () => {
   const r = [
     { id:"region", category:"Süreçler", group:"Gaziantep Bölgesi", title:"Gaziantep Bölgesi Garanti Kapsamında Parça Gönderim Süreci", content:"Ana gövde gönderim işlemleri." },
