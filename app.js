@@ -1360,7 +1360,7 @@ function searchRecords(question,model=''){
   hazne:['şeffaf toz haznesi','toz haznesi','dustbin','hazne kızağı','hazne giriş vanası'],
   seffaf:['hazne','şeffaf toz haznesi','toz haznesi'],
   cekis:['emme gücü','emiş gücü','suction','hava akışı'],
-  sallaniyor:['gevşek','oynuyor','boşluk yapıyor','yerinden çıkıyor'],
+  sallaniyor:['gevşek','oynuyor','boşluk yapıyor','yerinden çıkıyor'],esneme:['esniyor','gevşek','oynuyor','boşluk yapıyor','uzatma borusu'],
   catlak:['kırıldı','kırık','çatladı','hasar gördü'],
   duruyor:['kapanıyor','kesiliyor','çalışmayı bırakıyor'],
   isinma:['aşırı ısınıyor','ısınma','sıcaklık'],
@@ -1796,7 +1796,7 @@ async function sendQuestion(){
    return;
   }
   const photoParts=[];if(photo)photoParts.push(await imageForAI(photo.file));
-  const quickLookup=!photo&&q.trim().split(/\s+/).length<=14&&/(kod|stok|fiyat|ücret|uyumlu|parça|aksesuar|batarya|filtre|hazne)/i.test(q);
+  const quickLookup=!photo&&q.trim().split(/\s+/).length<=14&&/(kod|stok|fiyat|ücret|uyumlu|parça|aksesuar|batarya|filtre|hazne|boru|esneme|çatlak|kırık|sallan|gevşek|ses|koku|çekiş|çalışmıyor|duruyor|ısın|titriyor)/i.test(q);
   const interpretation=quickLookup?null:await interpretCustomerQuery(context.effectiveQuestion,context.historyText,photoParts);
   model=extractDysonModel(String(interpretation?.device_or_model||''))||model;
   const researchQuestion=[context.effectiveQuestion,...(interpretation?.search_queries||[])].filter(Boolean).join(' | ');
@@ -1895,7 +1895,7 @@ async function sendQuestion(){
   saveJSON('nova_chat',history.slice(-30));
  }catch(e){
   console.error('[Dyson Asistanı] Yanıt üretimi başarısız:',e);
-  setBubbleAnswer(loading,'Şu anda yanıt motorlarına ulaşılamıyor. Bilgi bankanızdaki kayıtlar korunuyor; lütfen kısa süre sonra tekrar deneyin.');
+  const detail=String(e?.message||'Bilinmeyen hata').slice(0,900);setBubbleAnswer(loading,'Yanıt üretilemedi. Bilgi bankanızdaki kayıtlar korunuyor.\n\nHata ayrıntısı: '+detail);
  }finally{
   $('sendQuestion').disabled=false;scrollChatToBottom('smooth');
  }
