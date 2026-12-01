@@ -34,45 +34,83 @@ function qa(r){let v=String((r||{}).content||"").trim();for(let i=0;i<3;i++){try
 function partRecord(r){const x=unwrap(r),c=norm(x.category),t=norm(x.title);return !/sorucevap|gecmis|history|cozum takibi/.test(c)&&(/parca|yedek|aksesuar|part/.test(c)||/parca listesi|parca kodlari|yedek parca/.test(t));}
 function cleanName(s){return String(s||"").replace(/^\s*[-*•\d.)]+\s*/,"").replace(/^[|:;,–-]+\s*/,"").replace(/^parça\s*adı\s*:\s*/i,"").replace(/\s*(?:\||;)?\s*(?:parça\s*kodu|part\s*number)\s*:.*/i,"").replace(/\s+/g," ").trim().replace(/[|:;,–-]+$/,"").trim();}
 function parseRows(r){
- const x=unwrap(r),c=String(x.content||""),out=[];
+ const x=unwrap(r),c=String(x.content||""),out=[],codeRx=/\b\d{5,}-\d{2,}\b/g;
  const cleanDescription=s=>String(s||"").replace(/^\s*[|:;,–-]+\s*/,"").replace(/^\s*(?:açıklama|description)\s*:\s*/i,"").replace(/[|]+$/,"").trim();
  const add=(n,k,d)=>{n=cleanName(n);d=cleanDescription(d);if(n&&k&&!/^(model|parça adı|parça kodu|uyumlu cihazlar|açıklama|tablo başlığı)$/i.test(n))out.push({name:n,code:k,description:d,recordId:x.id||"",recordTitle:x.title||""});};
  const lines=c.replace(/\r\n/g,"\n").replace(/\\n/g,"\n").replace(/\r/g,"\n").split(/\n/);
+ const isHeader=s=>/^(model|parça adı|parça kodu|uyumlu cihazlar|açıklama|tablo başlığı)$/i.test(norm(s).trim());
+ const isService=s=>/^sv\d+(?:\s*\/\s*sv\d+)*$/i.test(String(s||"").trim());
+ const exactCodes=s=>{
+  const value=String(s||""),codes=[...value.matchAll(codeRx)].map(m=>m[0]);
+  if(!codes.length)return [];
+  const residual=value.replace(codeRx,"").replace(/\b(?:ve|and)\b/gi,"").replace(/[\/,;()\s]/g,"").trim();
+  return residual?[]:codes;
+ };
+ const parsePipeCells=cells=>{
+  const codeIndexes=[];
+  cells.forEach((cell,i)=>{if(exactCodes(cell).length)codeIndexes.push(i);});
+  for(const i of codeIndexes){
+   let nameIndex=i-1;
+   while(nameIndex>=0&&isHeader(cells[nameIndex]))nameIndex--;
+   const name=String(cells[nameIndex]||"").trim();
+   if(!name||isHeader(name))continue;
+   const codes=exactCodes(cells[i]);
+   let descIndex=i+1;
+   if(isService(cells[descIndex]))descIndex++;
+   if(norm(cells[descIndex])===norm(name))descIndex++;
+   const desc=codeIndexes.includes(descIndex+1)?"":String(cells[descIndex]||"");
+   codes.forEach(code=>add(name,code,desc));
+  }
+  // #N/A satırlarında kod, açıklama hücresinde "bu kodlarla ilerlenmelidir" notuyla verilebiliyor.
+  cells.forEach((cell,i)=>{
+   if(!/^#?\s*n\s*\/?\s*a$/i.test(String(cell||"").trim()))return;
+   let nameIndex=i-1;
+   while(nameIndex>=0&&(isHeader(cells[nameIndex])||isService(cells[nameIndex])))nameIndex--;
+   const name=String(cells[nameIndex]||"").trim();
+   if(!name)return;
+   const nextCode=codeIndexes.find(index=>index>i);
+   const end=nextCode===undefined?cells.length:nextCode;
+   for(let j=i+1;j<end;j++){
+    const segment=String(cells[j]||"");
+    if(!/parça kodlarıyla ilerlenmelidir|part numbers? to use/i.test(segment))continue;
+    const codes=[...segment.matchAll(codeRx)].map(m=>m[0]);
+    codes.forEach(code=>add(name,code,segment));
+   }
+  });
+ };
  let pendingName="",pendingCode="",pendingDesc="";
  const flush=()=>{if(pendingName&&pendingCode)add(pendingName,pendingCode,pendingDesc);pendingName="";pendingCode="";pendingDesc="";};
  for(const line of lines){
   const d=line.replace(/^\s*[-*•]\s*/,"").trim();
+  if(!d)continue;
   const nameMatch=d.match(/(?:parça\s*adı|part\s*name)\s*:\s*([^|;]+)/i);
   const codeMatch=d.match(/(?:parça\s*kodu|part\s*number)\s*:\s*(\d{5,}-\d{2,})/i);
   const descMatch=d.match(/(?:açıklama|description)\s*:\s*(.*)$/i);
   if(nameMatch){if(pendingName&&pendingCode)flush();pendingName=nameMatch[1].replace(/^\d+\.\s*/,"").trim();}
   if(codeMatch)pendingCode=codeMatch[1];
   if(descMatch){pendingDesc=descMatch[1].trim();if(pendingName&&pendingCode)flush();}
-  const codes=[...d.matchAll(/\b\d{5,}-\d{2,}\b/g)].map(m=>m[0]);
+  if(d.includes("|")){
+   parsePipeCells(d.split("|").map(s=>s.trim()));
+   continue;
+  }
+  const codes=[...d.matchAll(codeRx)].map(m=>m[0]);
   if(!codes.length)continue;
-  let n=nameMatch?.[1]||"";
-  if(!n){
-   const first=codes[0],i=d.indexOf(first);
-   const before=d.slice(0,i).replace(/^\s*\d+\.\s*/,"").replace(/(?:parça\s*kodu|part\s*number)\s*:?\s*$/i,"").replace(/[|:;(]+$/,"").trim();
-   const after=d.slice(i+first.length).replace(/^\s*[|:–-]\s*/,"").replace(/^\s*(?:uyumlu cihazlar|açıklama|özellikler|description)\s*:\s*/i,"").trim();
-   n=before&&!/^parça kodu$/i.test(before)?before:after;
-  }
-  if(n){
-   const valid=codes.filter((code,index)=>{
-    const pos=d.indexOf(code),next=index+1<codes.length?d.indexOf(codes[index+1],pos+code.length):-1;
-    const tail=d.slice(pos+code.length,next>=0?next:pos+code.length+120);
-    return !/ilerlenmemelidir|kullanılmamalıdır|kullanilmamalidir|geçersiz kod|gecersiz kod|yanlış kod|yanlis kod|kullanmayın|kullanmayin|kullanılmaz|kullanilmaz/i.test(tail);
-   });
-   const firstIndex=d.indexOf(codes[0]);
-   const desc=cleanDescription(d.slice(firstIndex+codes[0].length).replace(/^\s*[|:–-]\s*/,""));
-   valid.forEach(k=>add(n,k,desc));
-  }
+  const valid=codes.filter((code,index)=>{
+   const pos=d.indexOf(code),next=index+1<codes.length?d.indexOf(codes[index+1],pos+code.length):-1;
+   const tail=d.slice(pos+code.length,next>=0?next:pos+code.length+120);
+   return !/ilerlenmemelidir|kullanılmamalıdır|kullanilmamalidir|geçersiz kod|gecersiz kod|yanlış kod|yanlis kod|kullanmayın|kullanmayin|kullanılmaz|kullanilmaz/i.test(tail);
+  });
+  const first=codes[0],i=d.indexOf(first);
+  const before=d.slice(0,i).replace(/^\s*\d+\.\s*/,"").replace(/(?:parça\s*kodu|part\s*number)\s*:?\s*$/i,"").replace(/[|:;(]+$/,"").trim();
+  const after=d.slice(i+first.length).replace(/^\s*[|:–-]\s*/,"").replace(/^\s*(?:uyumlu cihazlar|açıklama|özellikler|description)\s*:\s*/i,"").trim();
+  const name=nameMatch?.[1]||before||after||pendingName;
+  const desc=after;
+  valid.forEach(code=>add(name,code,desc));
  }
  flush();
- const map=new Map();out.forEach(r=>{const k=norm(r.name)+"|"+r.code;if(!map.has(k))map.set(k,r);});
+ const map=new Map();out.forEach(row=>{const key=norm(row.name)+"|"+row.code;if(!map.has(key))map.set(key,row);});
  return [...map.values()];
 }
-
 function detectPartType(q){const s=norm(q);if(/ana govde|motor govde|main body/.test(s))return "ana gövde";if(/mavi.*hepa|hepa.*mavi/.test(s))return "mavi HEPA filtre";if(/standart filtre|standard filter/.test(s))return "standart filtre";if(/hazne kizagi|bin runner/.test(s))return "hazne kızağı";if(/toz haznesi|hazne|dust bin|dustbin/.test(s))return "hazne";if(/filtre|filter|hepa/.test(s))return "filtre";if(/batarya|pil|battery/.test(s))return "batarya";if(/sarj aleti|sarj adaptoru|charger/.test(s))return "şarj adaptörü";if(/motorhead|motorbar|fluffy|submarine|baslik|floor head/.test(s))return "başlık";if(/uzatma borusu|boru|wand|tube/.test(s))return "boru";if(/rulo|brush bar/.test(s))return "rulo";if(/kapak|lid/.test(s))return "kapak";return "";}
 const TYPE={"ana gövde":["ana gövde","main body"],"hazne kızağı":["hazne kızağı","bin runner"],hazne:["hazne","toz haznesi","dust bin","dustbin"],"mavi HEPA filtre":["mavi hepa filtre","mavi hepa","blue hepa filter"],"standart filtre":["standart filtre","standard filter"],filtre:["filtre","filter","hepa","ön filtre","arka filtre"],batarya:["batarya","pil","battery"],"şarj adaptörü":["şarj adaptörü","şarj aleti","charger"],başlık:["başlık","motorhead","motorbar","fluffy","submarine","soft roller","floor head"],boru:["boru","uzatma borusu","wand"],rulo:["rulo","brush bar"],kapak:["kapak","lid"]};
 function rowsFor(rows,type){if(!type)return rows;if(type==="mavi HEPA filtre")return rows.filter(r=>/filtre|filter/i.test(r.name)&&/mavi|blue|hepa/i.test(r.name+" "+r.description));if(type==="standart filtre")return rows.filter(r=>/filtre|filter/i.test(r.name)&&!/mavi|blue|hepa/i.test(r.name+" "+r.description));const terms=(TYPE[type]||[type]).map(norm);return rows.filter(r=>terms.some(t=>norm(r.name)===t||norm(r.name).startsWith(t+" ")||norm(r.name).includes(t)));}
