@@ -10,8 +10,10 @@ function models(v){const s=String(v||"").toLocaleUpperCase("tr-TR"),out=[],re=/(
 function aliases(m){const k=String(m||"").toUpperCase().replace(/\s+/g,"");return [...new Set((ALIASES[k]||[k]).concat([k]).map(norm).filter(Boolean))];}
 function unwrap(r){const o=Object.assign({},r||{});let c=String(o.content||"");for(let i=0;i<3;i++){try{const p=JSON.parse(c);if(typeof p==="string"){c=p;continue;}if(p&&typeof p==="object"){if(p.title&&(!o.title||/^image[-_ ]?crop|^img[_-]/i.test(o.title)))o.title=p.title;if(p.category&&(!o.category||o.category==="Genel"))o.category=p.category;if(p.group&&(!o.group||o.group==="Geneli"))o.group=p.group;if(typeof p.content==="string"){c=p.content;continue;}}}catch{}break;}o.content=c;return o;}
 function modelMatch(r,m,strict){
+ const x=unwrap(r),identity=norm(String(x.title||"")+" "+String(x.group||""));
+ if(/\b(nurovi|roborock|dreame|ecovacs|shark|irobot|roomba|xiaomi|eufy|tineco)\b/.test(identity)&&!identity.includes("dyson"))return false;
  if(!m)return true;
- const x=unwrap(r),p=models(String(x.title||"")+" "+String(x.group||"")),c=models(x.content);
+ const p=models(String(x.title||"")+" "+String(x.group||"")),c=models(x.content);
  const requested=String(m).toUpperCase().replace(/\s+/g,"");
  if(/^SV\d/.test(requested)){
   if(p.includes(requested))return true;
