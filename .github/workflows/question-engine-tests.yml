@@ -1,0 +1,22 @@
+name: Question engine regression tests
+on:
+  push:
+    branches: [main, repair/question-engine-overhaul]
+    paths:
+      - "question-engine.js"
+      - "tests/**"
+      - ".github/workflows/question-engine-tests.yml"
+  pull_request:
+    paths:
+      - "question-engine.js"
+      - "tests/**"
+      - ".github/workflows/question-engine-tests.yml"
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node --test tests/*.test.cjs
