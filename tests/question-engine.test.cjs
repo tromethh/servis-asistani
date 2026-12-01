@@ -293,3 +293,21 @@ test("repeated V8 source records with the same valid code set are not marked con
   assert.equal(result.status,"found");
   assert.deepEqual(result.rows.map(x=>x.code).sort(),["975440-01","975440-03"]);
 });
+
+
+test("V16 hazne lookup excludes the runner, inlet valve and mini-motorhead bin component", () => {
+  const v16 = {
+    id:"v16-piston",category:"Parça Kodları",group:"V16 Piston (SV53)",title:"V16 Piston Parça Listesi",
+    content:"Hazne Kızağı | 965766-01 | Alt kızak\n"+
+      "Hazne | 965670-01 | Şeffaf toz haznesi\n"+
+      "Hazne Giriş Vanası | 965740-01 | Otomatik boşaltma aparatı\n"+
+      "Mini Motorhead Şeffaf Hazne Parçası | 966218-01 | Mini Motorhead parça grubu"
+  };
+  const bin = E.resolvePartCodes([v16],"V16","hazne",false,false,"");
+  assert.equal(bin.status,"found");
+  assert.deepEqual(bin.rows.map(x=>x.code),["965670-01"]);
+  const runner = E.resolvePartCodes([v16],"V16","hazne kızağı",false,false,"");
+  assert.deepEqual(runner.rows.map(x=>x.code),["965766-01"]);
+  const valve = E.resolvePartCodes([v16],"V16","hazne giriş vanası",false,false,"");
+  assert.deepEqual(valve.rows.map(x=>x.code),["965740-01"]);
+});
