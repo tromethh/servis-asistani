@@ -177,6 +177,13 @@ test("SV55 service code does not match older V8 SV10/SV25 records", () => {
   const old = { id:"old", category:"Parça Kodları", group:"V8 (SV10/SV25)", title:"V8 (SV10/SV25) Parça Listesi", content:"Hazne | 967699-01 | Toz haznesi" };
   assert.equal(E.modelMatches(old, "SV55", true), false);
 });
+test("evidence builder removes duplicate records without hiding later unique FS guidance", () => {
+  const repeated = Array.from({length:6}, (_,i) => ({record:{id:"dup"+i,title:"Repeated V12 Care Note "+i,category:"Bakım",group:"V12",content:"Aynı filtre bakım adımları. Filtreyi soğuk suyla yıkayın ve 24 saat kurutun."}}));
+  const unique = {record:{id:"unique",title:"Unique FS Service Process",category:"Süreçler",group:"Geneli",content:"FS özel süreç: cihazın hasarlı gövdesi için fotoğraf alın ve ücretli servis değerlendirmesi başlatın."}};
+  const evidence = E.buildEvidenceContext([...repeated,unique],7600);
+  assert.match(evidence,/Unique FS Service Process/);
+  assert.equal((evidence.match(/\[KAYNAK /g)||[]).length,2);
+});
 test("maintenance search prioritizes procedures over a part list", () => {
   const r = [
     { id:"parts", category:"Parça Kodları", group:"V12", title:"V12 Parça Listesi", content:"Filtre | 971517-01 | Filtre" },
