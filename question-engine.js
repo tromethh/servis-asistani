@@ -54,16 +54,17 @@ function parseRows(r){
  const parsePipeCells=cells=>{
   const codeIndexes=[];
   cells.forEach((cell,i)=>{if(codesInCell(cell).length)codeIndexes.push(i);});
+  const codeFirstTable=codeIndexes.includes(0)&&!codeIndexes.includes(1);
   for(const i of codeIndexes){
-   let nameIndex=i-1;
-   while(nameIndex>=0&&isHeader(cells[nameIndex]))nameIndex--;
+   let nameIndex=codeFirstTable?i+1:i-1;
+   while(nameIndex>=0&&isHeader(cells[nameIndex]))nameIndex+=codeFirstTable?1:-1;
    const name=String(cells[nameIndex]||"").trim();
    if(!name||isHeader(name))continue;
    const codes=codesInCell(cells[i]);
-   let descIndex=i+1;
+   let descIndex=codeFirstTable?i+2:i+1;
    if(isService(cells[descIndex]))descIndex++;
    if(norm(cells[descIndex])===norm(name))descIndex++;
-   const desc=codeIndexes.includes(descIndex+1)?"":String(cells[descIndex]||"");
+   const desc=codeIndexes.includes(descIndex)||(!codeFirstTable&&codeIndexes.includes(descIndex+1))?"":String(cells[descIndex]||"");
    codes.forEach(code=>add(name,code,desc));
   }
   // #N/A satırlarında kod, açıklama hücresinde "bu kodlarla ilerlenmelidir" notuyla verilebiliyor.
