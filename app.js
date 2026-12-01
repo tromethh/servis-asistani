@@ -1671,7 +1671,12 @@ async function runApprovedResearch(ctx){
    {id:'clean',q:['temizlik','temizle','clean'],s:['temizlik','temizle','clean']}
   ];
   const queryNorm=normalizeResearchText(effectiveQuestion||question);
+  const myDysonConnectIntent=/(mydyson|uygulama|app)/.test(queryNorm)&&/(bagla|baglan|eslestir|connect|pair)/.test(queryNorm);
   let relevant=official.filter(r=>{
+   let pagePath='';try{pagePath=new URL(r.url).pathname.toLowerCase();}catch{return false;}
+   // Genel MyDyson bağlantı sorularında haber yazıları ve yalnızca uygulamadan bahseden ürün içerikleri kaynak olamaz.
+   // Model belirtilmemişse genel bağlantı rehberi olan /app sayfasını esas al.
+   if(myDysonConnectIntent&&!/^\/app\/?$/.test(pagePath))return false;
    const hay=normalizeResearchText(String(r.title||'')+' '+String(r.url||'')+' '+String(r.content||''));
    const matched=conceptGroups.filter(g=>g.q.some(t=>queryNorm.includes(t))&&g.s.some(t=>hay.includes(t)));
    if(matched.length>=2)return true;
