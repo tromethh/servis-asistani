@@ -1451,8 +1451,10 @@ async function runGeneralResearch(ctx){
    ];
    const matched=groups.filter(g=>g.q.some(t=>qnorm.includes(t))&&g.s.some(t=>hay.includes(t)));
    if(matched.length>=2)return true;
-   const useful=queryTerms.filter(t=>t.length>=5);
-   return useful.length>=2&&useful.filter(t=>hay.includes(t)).length>=2;
+   // Kısa Türkçe teknik terimleri de eşleştir (mavi, mor, filtre gibi).
+   const useful=queryTerms.filter(t=>t.length>=3);
+   const matchedUseful=useful.filter(t=>hay.includes(t));
+   return matchedUseful.length>=2 || (useful.length===1&&matchedUseful.length===1);
   });
 
   if(!results.length){card.remove();showNoResult(bubble);return {results:[],answer:''};}
