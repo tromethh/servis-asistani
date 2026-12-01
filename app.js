@@ -1707,15 +1707,20 @@ async function runApprovedResearch(ctx){
    webContext=relevant.slice(0,4).map((r,i)=>'[DYSON TÜRKİYE '+(i+1)+'] '+r.title+'\n'+r.url+'\n'+String(r.content||'').slice(0,4200)).join('\n\n');
    if(relevant.length){
     const prompt='Kullanıcının sorusunu yalnızca aşağıdaki resmî Dyson Türkiye sayfalarına dayanarak yanıtla. Bilgi Hazinesi içeriğini kullanma; web yanıtını ayrı tut. Önce doğrudan çözümü ver. Kullanıcı nasıl yapılacağını soruyorsa kaynakta bulunan işlemleri numaralı, uygulanabilir adımlar hâlinde açıkla; sırf kısa olsun diye adımları atlama. Kurulum, bağlantı veya haritalama gibi işlemlerde hazırlık, uygulama adımları, işlem sırasında dikkat edilecekler ve tamamlanma işaretini belirt. Yalnızca kaynakta açıkça anlatılan adımları kullan; eksik adımı tahmin etme. Kaynak yalnızca belirli bir Dyson robot modeline aitse model kapsamını açıkça belirt ve diğer modellere genelleme. Desteklenmeyen kod, stok, uyumluluk veya teknik özellik üretme. Gereksiz giriş yapma.\nSORU: '+effectiveQuestion+'\nMODEL: '+(model||'Belirtilmedi')+'\nDYSON TÜRKİYE KAYNAKLARI:\n'+webContext;
-    try{
-     answer=await callAI([{text:prompt}],'Yalnızca resmî Dyson Türkiye kaynaklarının açıkça desteklediği teknik bilgileri ver.');
-    }catch(error){
-     if(card)card.remove();
-     const general=await runGeneralResearch({bubble,question,effectiveQuestion,model,matches,photoParts:ctx.photoParts||[]});
-     answer=general.answer||'';
-     webContext=general.results.map(r=>String(r.content||r.snippet||'')).join('\\n');
-     if(!general.results.length)return {results:[],answer:'SONUÇ YOK',webContext:''};
-     relevant=[];
+    if(myDysonConnectIntent && normalizeResearchText(webContext).includes('seri numarasini manuel olarak girin')){
+     // Dyson SSS'sindeki doğrulanmış eşleştirme adımlarını eksiksiz ve sabit sırayla aktar.
+     answer='1. Dyson ürününüzün açık olduğundan emin olun.\n2. Telefonunuzda Wi-Fi ve Bluetooth’u etkinleştirin.\n3. MyDyson uygulamasını açın ve ekrandaki bağlantı talimatlarını izleyin.\n4. Ürün uygulamaya bağlı değilse seri numarasını elle girerek veya telefonunuzun kamerasıyla tarayarak ürünü ekleyin.';
+    }else{
+     try{
+      answer=await callAI([{text:prompt}],'Yalnızca resmî Dyson Türkiye kaynaklarının açıkça desteklediği teknik bilgileri ver.');
+     }catch(error){
+      if(card)card.remove();
+      const general=await runGeneralResearch({bubble,question,effectiveQuestion,model,matches,photoParts:ctx.photoParts||[]});
+      answer=general.answer||'';
+      webContext=general.results.map(r=>String(r.content||r.snippet||'')).join('\\n');
+      if(!general.results.length)return {results:[],answer:'SONUÇ YOK',webContext:''};
+      relevant=[];
+     }
     }
     const officialAnswerLower=answer.toLocaleLowerCase('tr-TR');
     if(['bulunamadı','yeterli bilgi yok','doğrulayamıyorum','kaynakta yer almıyor','bilgi bulunmuyor'].some(term=>officialAnswerLower.includes(term))){
