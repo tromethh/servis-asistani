@@ -1710,7 +1710,7 @@ async function runApprovedResearch(ctx){
     }catch{return false;}
    });
   }
-  if(details.code){
+  if(details.code && !isV12FilterCareQuestion){
    relevant=official.filter(r=>{
     const exactUrl=String(r.url||'').includes(details.code);
     const exactContent=String(r.content||'').includes(details.code);
