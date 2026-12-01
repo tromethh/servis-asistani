@@ -1668,7 +1668,8 @@ async function runApprovedResearch(ctx){
   progress=document.createElement('div');progress.className='research-progress';progress.textContent='Dyson Türkiye kaynakları kontrol ediliyor…';card.append(progress);bubble.append(card);
  }
  try{
-  // Kod bilgi bankasında yoksa aramayı durdurma; resmî sayfalarda model + parça türüyle kodu keşfet.\n  const url=cfg.supabaseUrl.replace(/\/$/,'')+'/functions/v1/servis-ai-research';
+  // Kod bilgi bankasında yoksa aramayı durdurma; resmî sayfalarda model + parça türüyle kodu keşfet.
+  const url=cfg.supabaseUrl.replace(/\/$/,'')+'/functions/v1/servis-ai-research';
   const response=await fetch(url,{method:'POST',headers:headers({'Content-Type':'application/json'}),body:JSON.stringify({query,model:model||details.model||''})});
   const payload=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(payload.error||payload.message||'Araştırma servisine ulaşılamadı.');
