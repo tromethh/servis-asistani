@@ -203,6 +203,7 @@ function search(records,q,model,opts){
   const hist=history(r);
   if(negativeHistory(r)||(hist&&!opts.includeHistory))return;
   const primaryModels=models(String(r.title||"")+" "+String(r.group||""));
+  if(model&&!modelMatch(r,model,false))return;
   if(model&&primaryModels.length&&!modelMatch(r,model,true))return;
   const titleTokens=new Set(tok(r.title)),groupTokens=new Set(tok(r.group)),contentTokens=new Set(tok(r.content));
   const qdata=hist?qa(r):null,questionTokens=new Set(tok(qdata?.question||""));
