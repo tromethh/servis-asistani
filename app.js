@@ -1296,7 +1296,7 @@ const generalStockInventory=/\b(hangi cihaz(?:lar|ların)|hangi model(?:ler|leri
 const switchesProduct=/airblade|supersonic|airwrap|purifier|corrale|airstrait/i.test(question);
 const recentProductSwitch=[...history].reverse().find(x=>/airblade|supersonic|airwrap|purifier|corrale|airstrait/i.test(String(x?.q||x?.effectiveQuestion||'')));
 const continuingNonVacuum=!switchesProduct&&!!recentProductSwitch&&/\b(bu cihaz|bu ürün|bunun|bu model)/i.test(question);
-const model=explicitModel||(generalStockInventory||switchesProduct||continuingNonVacuum?'':(prior?.model||extractDysonModel(prior?.effectiveQuestion||prior?.q||'')));
+const model=explicitModel||(generalStockInventory||switchesProduct||continuingNonVacuum||!shortFollowup?'':(prior?.model||extractDysonModel(prior?.effectiveQuestion||prior?.q||'')));
 const contextualPhrase=/\b(bu konuda|aynı konuda|bununla ilgili|bu parçanın|bu parçayla|bu cihazla|bu modelde|ikisi|ikisini|ikisinin|her ikisi|her ikisini)\b/.test(question.toLocaleLowerCase('tr-TR'));
 const shortFollowup=!generalStockInventory&&history.length>0&&(contextualPhrase||(
 question.trim().split(/\s+/).length<=8&&(
@@ -1433,7 +1433,19 @@ async function runGeneralResearch(ctx){
    if(blocked.test(url+' '+title+' '+snippet+' '+content))return false;
    try{const u=new URL(url);if(!['http:','https:'].includes(u.protocol))return false;}catch{return false;}
    const hay=normalizeSearchText(title+' '+url+' '+snippet+' '+content);
-   return queryTerms.length===0||queryTerms.some(t=>hay.includes(t));
+   const qnorm=normalizeSearchText(effectiveQuestion||question);
+   const groups=[
+    {q:['robot','360 vis nav','robot supurge'],s:['robot','360 vis nav','robot vacuum']},
+    {q:['harita','harital','mapping','map'],s:['harita','mapping','mapped','map']},
+    {q:['uygulama','mydyson','app'],s:['uygulama','mydyson','app']},
+    {q:['bagla','baglan','eslestir','connect','pair'],s:['bagla','baglan','eslestir','connect','pair']},
+    {q:['wifi','bluetooth','internet','yonlendirici'],s:['wifi','bluetooth','internet','yonlendirici','router']},
+    {q:['temizlik','temizle','clean'],s:['temizlik','temizle','clean']}
+   ];
+   const matched=groups.filter(g=>g.q.some(t=>qnorm.includes(t))&&g.s.some(t=>hay.includes(t)));
+   if(matched.length>=2)return true;
+   const useful=queryTerms.filter(t=>t.length>=5);
+   return useful.length>=2&&useful.filter(t=>hay.includes(t)).length>=2;
   });
 
   if(!results.length){card.remove();showNoResult(bubble);return {results:[],answer:''};}
@@ -1649,9 +1661,21 @@ async function runApprovedResearch(ctx){
   });
   const normalizeResearchText=value=>String(value||'').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');
   const relevanceTokens=[...new Set(normalizeResearchText(effectiveQuestion||question).split(/[^a-z0-9]+/).filter(t=>t.length>=4&&!['onceki','konu','takip','sorusu','hakkinda','nedir','nasil','farki','karsilastir','dyson','model','parca','kodu','stokta','misin'].includes(t)))];
+  const conceptGroups=[
+   {id:'robot',q:['robot','360 vis nav','robot supurge'],s:['robot','360 vis nav','robot vacuum']},
+   {id:'map',q:['harita','harital','mapping','map'],s:['harita','mapping','mapped','map']},
+   {id:'app',q:['uygulama','mydyson','app'],s:['uygulama','mydyson','app']},
+   {id:'connect',q:['bagla','baglan','eslestir','connect','pair'],s:['bagla','baglan','eslestir','connect','pair']},
+   {id:'wifi',q:['wifi','bluetooth','internet','yonlendirici'],s:['wifi','bluetooth','internet','yonlendirici','router']},
+   {id:'clean',q:['temizlik','temizle','clean'],s:['temizlik','temizle','clean']}
+  ];
+  const queryNorm=normalizeResearchText(effectiveQuestion||question);
   let relevant=official.filter(r=>{
    const hay=normalizeResearchText(String(r.title||'')+' '+String(r.url||'')+' '+String(r.content||''));
-   return relevanceTokens.length>0&&relevanceTokens.some(token=>hay.includes(token));
+   const matched=conceptGroups.filter(g=>g.q.some(t=>queryNorm.includes(t))&&g.s.some(t=>hay.includes(t)));
+   if(matched.length>=2)return true;
+   const genericTokens=relevanceTokens.filter(t=>t.length>=5);
+   return genericTokens.length>=2&&genericTokens.filter(t=>hay.includes(t)).length>=2;
   });
   if(details.code){
    relevant=official.filter(r=>{
@@ -1795,7 +1819,7 @@ async function sendQuestion(){
   const photoParts=[];if(photo)photoParts.push(await imageForAI(photo.file));
   const quickLookup=!photo&&q.trim().split(/\s+/).length<=14&&/(kod|stok|fiyat|ücret|uyumlu|parça|aksesuar|batarya|filtre|hazne|boru|esneme|çatlak|kırık|sallan|gevşek|ses|koku|çekiş|çalışmıyor|duruyor|ısın|titriyor)/i.test(q);
   const interpretation=quickLookup?null:await interpretCustomerQuery(context.effectiveQuestion,context.historyText,photoParts);
-  model=extractDysonModel(String(interpretation?.device_or_model||''))||model;
+  // Yapay zekâ yorumunun tahmin ettiği model aktif modele dönüştürülmez; model yalnızca kullanıcı mesajı veya açık takip bağlamından alınır.
   const researchQuestion=[context.effectiveQuestion,...(interpretation?.search_queries||[])].filter(Boolean).join(' | ');
   let matches=expandedRecordSearch(context.effectiveQuestion,model,interpretation);
   const partCodeIntent=/\b(?:parça|yedek\s*parça|başlık|filtre|hazne|batarya|boru|adaptör|rulo)\s+(?:parça\s*)?kod\w*\b|parça\s*numarası|kodunu\b/i.test(q);
@@ -1861,13 +1885,7 @@ async function sendQuestion(){
    loading.querySelector('.bubble-content')?.remove();
    // Anlık stok sorgusunda bilgi bankası özeti eski/genel yönlendirme üretebilir.
    // Stok sonucu yalnızca resmî Dyson sayfasının canlı düğme kontrolünden verilsin.
-   if(matches.length&&!stockQuestion){
-    const bankPrompt='Yalnızca Bilgi Hazinesi kayıtlarından, kullanıcının sorusuyla ilgili doğrulanabilen kısmı kısa şekilde ver. Web bilgisi kullanma ve kayıtlarda olmayan noktaları tamamlama. Kullanıcı parça kodunu açıkça istemedikçe parça kodu yazma; hiçbir kodu benzer modelden veya tahminden üretme. Bilgi eksikse bunu tek cümleyle belirt.\nSORU: '+context.effectiveQuestion+'\nKAYITLAR:\n'+recordContext(matches);
-    try{
-     const bankAnswer=await callAI([...photoParts,{text:bankPrompt}],'Yalnızca Bilgi Hazinesi kayıtlarını kullanan teknik asistansın.');
-     const bankCard=document.createElement('div');bankCard.className='bubble-content knowledge-result';renderAssistantText(bankCard,bankAnswer);loading.append(bankCard);
-    }catch(error){console.warn('Bilgi Hazinesi özetlemesi üretilemedi; resmî kaynak araştırmasına devam ediliyor.',error);}
-   }
+   // Bilgi Hazinesi değerlendirmesi araştırma kararı verdiyse, zayıf eşleşen kayıtları cevap gibi göstermeyiz.
    await runApprovedResearch({bubble:loading,question:q,effectiveQuestion:researchQuestion,model,matches,photoParts});
    if(!loading.querySelector('.research-complete')&&!loading.querySelector('.general-source-card')&&!loading.querySelector('.no-result-card'))showNoResult(loading);
   }else{
