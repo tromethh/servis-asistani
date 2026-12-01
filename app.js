@@ -1598,7 +1598,16 @@ function resolveMultiPartCodeList(question,matches){
  const result=E.resolvePartCodes(state.records||matches||[],model,type,!type,true,resolvePartVariantHint(question));
  if(result.status==='clarify'||result.status==='conflict')return result.question||'Kayıtlarda çelişki var. Cihazınızın tam ürün adını paylaşır mısınız?';
  if(result.status!=='found'&&result.status!=='found_with_conflicts')return '';
- const list=result.rows.map(row=>row.name+' · '+row.code+(type==='filtre'&&row.description?' ('+row.description.slice(0,100)+')':'')+(row.compatibilityNote?' ('+row.compatibilityNote+')':'')).join('\n');
+ const grouped=new Map();
+ result.rows.forEach(row=>{
+  const code=String(row.code);
+  if(!grouped.has(code))grouped.set(code,{names:[],descriptions:[],notes:[]});
+  const item=grouped.get(code);
+  if(!item.names.includes(row.name))item.names.push(row.name);
+  if(row.description&&!item.descriptions.includes(row.description))item.descriptions.push(row.description);
+  if(row.compatibilityNote&&!item.notes.includes(row.compatibilityNote))item.notes.push(row.compatibilityNote);
+ });
+ const list=[...grouped.entries()].map(([code,item])=>item.names.join(' / ')+' · '+code+(type==='filtre'&&item.descriptions.length?' ('+item.descriptions.join('; ').slice(0,140)+')':'')+(item.notes.length?' ('+item.notes.join('; ')+')':'')).join('\n');
  const conflictText=(result.conflicts||[]).length?'\n\nDOĞRULANMASI GEREKEN KAYITLAR:\n'+result.conflicts.map(item=>'• '+item.name+' — '+item.codes.join(' / ')+' (kayıtlar çelişiyor)').join('\n'):'';
  return list+conflictText;
 }
