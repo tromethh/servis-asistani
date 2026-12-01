@@ -184,6 +184,9 @@ test("MyDyson pairing questions require actual connection evidence", () => {
   assert.equal(E.isMyDysonConnectIntent("MyDyson uygulamasını cihazıma nasıl bağlayabilirim"), true);
   assert.equal(E.hasSetupEvidence([{title:"MyDyson Care Bakım Programı",content:"Uygulama üzerinden bakım programı."}], "MyDyson uygulamasını cihazıma nasıl bağlayabilirim"), false);
   assert.equal(E.hasSetupEvidence([{title:"MyDyson bağlantı rehberi",content:"Bluetooth ve Wi-Fi açıkken cihazı MyDyson uygulamasıyla eşleştirin."}], "MyDyson uygulamasını cihazıma nasıl bağlayabilirim"), true);
+  const deviceSpecific = [{title:"Dyson Spot+Scrub AI Robot",content:"MyDyson bağlantısı için Bluetooth izni verin ve cihazı eşleştirin."}];
+  assert.equal(E.hasSetupEvidence(deviceSpecific, "MyDyson uygulamasını cihazıma nasıl bağlayabilirim"), false);
+  assert.equal(E.hasSetupEvidence(deviceSpecific, "Spot+Scrub AI cihazımı MyDyson uygulamasına nasıl bağlarım"), true);
 });
 test("general main-body process ranks above a region-specific record", () => {
   const r = [
