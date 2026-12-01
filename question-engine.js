@@ -31,10 +31,10 @@ function modelMatch(r,m,strict){
 function history(r){const x=unwrap(r),s=norm(x.category)+" "+norm(x.group),id=String(x.id||"");if(/soru.?cevap.?gecmisi|sorucevapgecmisi|cozum.?takibi|history/.test(s))return true;return /sorulan sorular/.test(norm(x.category))&&/^(?:nova_q_|qa_)/i.test(id);}
 function negativeHistory(r){if(!history(r))return false;const x=unwrap(r),s=norm(x.content)+" "+norm(x.title);return /fs destegi|sonuc yok|yeterli kayit bulunamadi|dogrulayacak yeterli/.test(s);}
 function qa(r){let v=String((r||{}).content||"").trim();for(let i=0;i<3;i++){try{const p=JSON.parse(v);if(p&&typeof p==="object"){if(p.question||p.answer)return {question:String(p.question||""),answer:String(p.answer||"")};if(typeof p.content==="string"){v=p.content;continue;}}else if(typeof p==="string"){v=p;continue;}}catch{}break;}const m=v.match(/(?:^|\n)\s*SORU\s*:\s*([\s\S]*?)\n+\s*(?:YANIT|CEVAP)\s*:\s*([\s\S]*)$/i);return m?{question:m[1].trim(),answer:m[2].trim()}:null;}
-function partRecord(r){const x=unwrap(r),c=norm(x.category),t=norm(x.title);return !/sorucevap|gecmis|history|cozum takibi/.test(c)&&(/parca|yedek|aksesuar|part/.test(c)||/parca listesi|parca kodlari|yedek parca/.test(t));}
+function partRecord(r){const x=unwrap(r),c=norm(x.category),t=norm(x.title),body=String(x.content||"").replace(/[‐‑‒–—−]/g,"-");if(history(x))return false;const listTitle=/parca listesi|parca kodlari|yedek parca listesi|yedek parca kodlari|aksesuar listesi|part list|part codes/.test(t);return listTitle||(/parca|yedek|aksesuar|part/.test(c)&&/\b\d{5,}-\d{2,}\b/.test(body));}
 function cleanName(s){return String(s||"").replace(/^\s*[-*•\d.)]+\s*/,"").replace(/^[|:;,–-]+\s*/,"").replace(/^parça\s*adı\s*:\s*/i,"").replace(/\s*(?:\||;)?\s*(?:parça\s*kodu|part\s*number)\s*:.*/i,"").replace(/\s+/g," ").trim().replace(/[|:;,–-]+$/,"").trim();}
 function parseRows(r){
- const x=unwrap(r),c=String(x.content||""),out=[],codeRx=/\b\d{5,}-\d{2,}\b/g;
+ const x=unwrap(r),c=String(x.content||"").replace(/[‐‑‒–—−]/g,"-"),out=[],codeRx=/\b\d{5,}-\d{2,}\b/g;
  const cleanDescription=s=>String(s||"").replace(/^\s*[|:;,–-]+\s*/,"").replace(/^\s*(?:açıklama|description)\s*:\s*/i,"").replace(/[|]+$/,"").trim();
  const add=(n,k,d)=>{n=cleanName(n);d=cleanDescription(d);if(n&&k&&!/^(model|parça adı|parça kodu|uyumlu cihazlar|açıklama|tablo başlığı)$/i.test(n))out.push({name:n,code:k,description:d,recordId:x.id||"",recordTitle:x.title||""});};
  const lines=c.replace(/\r\n/g,"\n").replace(/\\n/g,"\n").replace(/\r/g,"\n").split(/\n/);
