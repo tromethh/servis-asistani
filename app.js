@@ -1458,11 +1458,11 @@ async function runGeneralResearch(ctx){
    // Renk karşılaştırmalarında Türkçe/İngilizce renk karşılıklarını eşdeğer say.
    // Backend'den gelen "blue/purple filter" kaydı, mavi/mor sözcükleri birebir
    // bulunmadığı için ön yüzde ikinci kez elenmemeli.
-   const filterColorComparison=/(?:mavi.*mor|mor.*mavi)/.test(qnorm)&&/filtre|filter/.test(qnorm);
-   if(filterColorComparison){
+   const filterColorQuestion=/(?:mavi|mor|blue|purple)/.test(qnorm)&&/filtre|filter|hepa/.test(qnorm);
+   if(filterColorQuestion){
     const hasFilterContext=/filtre|filter|hepa/.test(hay);
-    const hasRequestedColor=/mavi|mor|blue|purple/.test(hay);
-    return hasFilterContext&&hasRequestedColor;
+    const hasAnyFilterColor=/mavi|mor|blue|purple/.test(hay);
+    return hasFilterContext&&hasAnyFilterColor;
    }
    // Kısa Türkçe teknik terimleri de eşleştir (mavi, mor, filtre gibi).
    const useful=queryTerms.filter(t=>t.length>=3);
@@ -1981,6 +1981,19 @@ async function sendQuestion(){
   const stockQuestion=/stok|stokta|mevcut|satışta|satın alınabilir|sepete ekle|haber ver/i.test(q);
   const partCodeQuestion=/\b(?:parça|yedek\s*parça|başlık|filtre|hazne|batarya|boru|adaptör|rulo)\s+(?:parça\s*)?kod\w*\b|parça\s*numarası|kodunu\b/i.test(q);
   const details=resolvePartDetails(q,context.effectiveQuestion,matches);
+  // Toplu parça kodu isteği, tek bir parçanın kodunu arayan erken dönüşten önce çözülmeli.
+  // Aksi halde "SV55 parça kodları" details.code boş olduğu için listeleyiciye ulaşamaz.
+  if(partCodeQuestion&&model){
+   const listAnswer=resolveMultiPartCodeList(q,matches);
+   if(listAnswer){
+    setBubbleAnswer(loading,listAnswer);loading.classList.add('knowledge-result');
+    state.chat.push({q,answer:listAnswer,model,effectiveQuestion:context.effectiveQuestion,partType:'çoklu parça listesi',partCode:''});
+    const saved=loadJSON('nova_chat',[]);saved.push({q,answer:listAnswer,model,effectiveQuestion:context.effectiveQuestion,partType:'çoklu parça listesi',partCode:'',at:new Date().toISOString()});saveJSON('nova_chat',saved.slice(-30));
+    attachAnswerFeedback(loading,q,listAnswer,matches[0]||null);
+    if(matches[0]){const relatedBtn=document.createElement('button');relatedBtn.type='button';relatedBtn.className='related-record-link';relatedBtn.textContent='İlgili kaydı görüntüle · '+matches[0].title;relatedBtn.dataset.relatedRecord=matches[0].id;loading.append(relatedBtn);}
+    return;
+   }
+  }
   if(partCodeQuestion){
    if(!model){
     const answer='Doğru parça kodunu eşleştirebilmem için cihazın model kodunu (ör. SV20, SV30) yazar mısınız?';
