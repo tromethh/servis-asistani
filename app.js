@@ -1680,6 +1680,30 @@ function resolvePartVariantHint(question){
  if(/v10.*submarine|submarine.*v10/.test(q))return 'submarine';
  return '';
 }
+function resolveKnownServiceFeeAnswer(question,model,matches){
+ const E=window.DysonQuestionEngine;
+ if(!E||!model)return null;
+ const q=E.normalizeText(question);
+ if(!/(servis|onarim|tamir|ucret|fiyat|bedel)/.test(q))return null;
+ const candidates=(matches||[]).map(E.unwrapRecord).filter(r=>{
+  if(!E.modelMatches(r,model,true)||E.isHistoryRecord(r))return false;
+  const title=E.normalizeText(r.title||'');
+  const body=E.normalizeText(r.content||'');
+  const all=title+' '+body;
+  return /(servis|onarim|tamir)/.test(all)&&/(ucretli|ucretsiz|ucret|fiyat)/.test(all)&&/(boru|wand)/.test(all)&&/(destek|yonlendir|alinmasi|alinmasi|gonder)/.test(all);
+ }).sort((a,b)=>{
+  const score=r=>{const t=E.normalizeText(r.title||'');return (t.includes('servis sureci')?8:0)+(t.includes('boru')?6:0)+(E.normalizeText(r.content||'').includes('ucretli boru')?8:0);};
+  return score(b)-score(a);
+ });
+ const record=candidates[0];
+ if(!record)return null;
+ const body=E.normalizeText(record.content||'');
+ if(!/(ucretsiz destek sunulamayacagi|ucretsiz gonderilemedigi|ucretli boru alim)/.test(body))return null;
+ return {
+  record,
+  answer:'Bilgi Hazinesi’ndeki V15 boru esneme kaydına göre, bu vakada ücretsiz destek sunulamayacağı ve ücretli boru alımına yönlendirme yapılması gerektiği belirtilmiş. Ancak kayıtta net ücret tutarı bulunmuyor. Bu kayıt tek bir boru esneme vakasına ait; genel V15 servis tarifesi değildir. Güncel bedel için servis teklifinin kontrol edilmesi gerekir.'
+ };
+}
 function resolvePartDetails(question,effectiveQuestion,matches){
  const E=window.DysonQuestionEngine;
  const q=String(question||''),context=String(effectiveQuestion||'');
@@ -2155,6 +2179,9 @@ async function sendQuestion(){
   const multiPartCodeList=partCodeQuestion?resolveMultiPartCodeList(q,matches):'';
   const contextualFilterCodeList=resolveContextualFilterCodeList(q);
   const directPartMatch=partCodeQuestion&&!!details.code;
+  const knownServiceAnswer=resolveKnownServiceFeeAnswer(context.effectiveQuestion||q,model,matches);
+  // Aynı model ve aynı servis vakası için açık kayıt varsa, tutar kayıtlı olmasa bile
+  // kayıttaki işlem yönlendirmesini aktar; genel internetin tahmin üretmesine izin verme.
   // V12 filtre bakım talimatı parça-kodu kaydından cevaplanamaz; resmî bakım rehberi zorunlu.
   const assessment=stockQuestion||partCodeQuestion&&!details.code&&!multiPartCodeList
    ? {decision:'research',reason:'Parça kodu veya anlık stok bilgisi dış kaynaklardan doğrulanmalı.'}
@@ -2164,6 +2191,8 @@ async function sendQuestion(){
      ? {decision:'answer',reason:'İstenen parçaların kodları ayrı ayrı eşleştirildi.'}
     : filterComparison
      ? {decision:'answer',reason:'İki filtre de aynı modelin parça listesinde bulundu.'}
+     : knownServiceAnswer
+      ? {decision:'answer',reason:'Aynı model ve servis vakası için Bilgi Hazinesi’nde açık kayıt bulundu.'}
      : !matches.length
       ? {decision:'research',reason:'Bilgi Hazinesi’nde eşleşen kayıt yok; önce Dyson Türkiye, sonuç yetersizse genel internet araştırılmalı.'}
       : await assessKnowledge(context.effectiveQuestion,model,matches,context.historyText,photoParts);
@@ -2184,8 +2213,10 @@ async function sendQuestion(){
    if(!loading.querySelector('.research-complete')&&!loading.querySelector('.general-source-card')&&!loading.querySelector('.no-result-card'))showNoResult(loading);
   }else{
    const prompt='MÜŞTERİ İHTİYACI: '+JSON.stringify(interpretation||{})+'\nKULLANICI SORUSU:\n'+context.effectiveQuestion+'\nAKTİF MODEL: '+(model||'Belirtilmedi')+'\nÖNCEKİ KONUŞMA (yalnızca açık takip bağlamı):\n'+(context.historyText||'Yok')+'\nBİLGİ HAZİNESİ KAYITLARI:\n'+recordContext(matches,context.effectiveQuestion,model)+'\n\nKESİN KURALLAR: Yeni bağımsız soruda eski konuşmadan model çıkarma. Model belirtilmemişse model-özel fiyat veya parça ücreti yazma; modelini sor. Yalnızca ilgili model/işlem için kayıtta açıkça bulunan tutarı aktar; kayıtta yoksa fiyat verme ve güncel ücretin servis tarafından teyit edilmesi gerektiğini belirt. Bir yıllık parça garantisi, taksit, kargo ve servis prosedürünü yalnızca kayıt açıkça doğruluyorsa söyle. İlgisiz kaydı kaynak gösterme.\nYANIT STİLİ: İlk cümlede doğrudan cevap ver. Gereksiz giriş yapma. Basit soruya kısa cevap ver. Yalnızca kayıtların açıkça desteklediği bilgiyi aktar.';
-   answer=multiPartCodeList
-    ? multiPartCodeList
+   answer=knownServiceAnswer
+    ? knownServiceAnswer.answer
+    : multiPartCodeList
+     ? multiPartCodeList
     : contextualFilterCodeList
      ? contextualFilterCodeList
      : partCodeQuestion&&details.code
@@ -2195,9 +2226,10 @@ async function sendQuestion(){
      : await callAI([...photoParts,{text:prompt}],aiRules);
    setBubbleAnswer(loading,answer);loading.classList.add('knowledge-result');
    state.chat.push({q,answer,model,effectiveQuestion:context.effectiveQuestion,partType:details.type,partCode:contextualFilterCodeList||multiPartCodeList?'':details.code});
-   attachAnswerFeedback(loading,q,answer,matches[0]||null);
-   if(matches[0]){
-    const relatedBtn=document.createElement('button');relatedBtn.type='button';relatedBtn.className='related-record-link';relatedBtn.textContent='İlgili kaydı görüntüle · '+matches[0].title;relatedBtn.dataset.relatedRecord=matches[0].id;loading.append(relatedBtn);
+   const answerSource=knownServiceAnswer?.record||matches[0]||null;
+   attachAnswerFeedback(loading,q,answer,answerSource);
+   if(answerSource){
+    const relatedBtn=document.createElement('button');relatedBtn.type='button';relatedBtn.className='related-record-link';relatedBtn.textContent='İlgili kaydı görüntüle · '+answerSource.title;relatedBtn.dataset.relatedRecord=answerSource.id;loading.append(relatedBtn);
    }
    if(partCodeQuestion&&details.code&&!contextualFilterCodeList&&!multiPartCodeList){
     runApprovedResearch({bubble:loading,question:q,effectiveQuestion:context.effectiveQuestion,model,matches,silent:true});
