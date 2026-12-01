@@ -201,6 +201,14 @@ test("general main-body process ranks above a region-specific record", () => {
   ];
   assert.equal(E.searchRecords(r, "ana gövde gönderim süreci", "", {})[0].record.id, "general");
 });
+test("OCR nonbreaking hyphens are normalized in Dyson part codes", () => {
+  const r = { id:"ocr-hyphen", category:"Parça Kodları", group:"V12", title:"V12 Parça Listesi", content:"Hazne | 965272‑01 | Toz haznesi" };
+  assert.deepEqual(E.parsePartCodeRows(r).map(x => x.code), ["965272-01"]);
+});
+test("general warranty process is not treated as a part-code list", () => {
+  const r = { id:"process", category:"Garanti ve Yedek Parça Süreçleri", title:"Dyson Garanti ve Yedek Parça Süreçleri Bilgilendirmesi", content:"Garanti sonrası destek ve servis süreçleri." };
+  assert.equal(E.isPartRecord(r), false);
+});
 test("parser supports label-first, code-first and inline code formats", () => {
   const r = { category: "Parça Listesi", title: "Format test", content:
     "- Parça Adı: Hazne | Parça Kodu: 967363-01 | Şeffaf hazne\n" +
