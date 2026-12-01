@@ -120,21 +120,31 @@ function resolveParts(records,model,type,all,allowConflicts,variantHint){
  if(!c.length)return {status:"missing",rows:[],question:"",conflicts:[]};
  const variants=new Set(c.map(x=>variant(x.r)));
  if(variants.size>1)return {status:"clarify",rows:[],question:"Bu model koduyla birden fazla ürün varyantı için farklı kayıtlar var ("+[...new Set(c.map(x=>x.r.title||x.r.group))].join(" / ")+"). Cihazınızın ürün adı hangisi?",conflicts:[]};
+ const rowIdentity=r=>{
+  const name=norm(r.name),desc=norm(r.description);
+  if(/filtre|filter/.test(name)){
+   if(/mavi|blue|hepa/.test(desc))return name+"|mavi-hepa";
+   if(/mor|purple/.test(desc))return name+"|mor";
+   if(/on filtre/.test(desc))return name+"|on";
+   return name+"|standart";
+  }
+  return name;
+ };
  const byName=new Map();
- c.forEach(x=>x.rows.forEach(r=>{const k=norm(r.name);if(!byName.has(k))byName.set(k,new Map());const m=byName.get(k);if(!m.has(r.code))m.set(r.code,new Set());m.get(r.code).add(x.r.id||x.r.title);}));
+ c.forEach(x=>x.rows.forEach(r=>{const k=rowIdentity(r);if(!byName.has(k))byName.set(k,{name:r.name,codes:new Map()});const entry=byName.get(k),m=entry.codes;if(!m.has(r.code))m.set(r.code,new Set());m.get(r.code).add(x.r.id||x.r.title);}));
  const conflicts=[];
- for(const [name,codes] of byName.entries()){
-  const ids=new Set();codes.forEach(set=>set.forEach(id=>ids.add(id)));
-  if(codes.size>1&&ids.size>1)conflicts.push({name,codes:[...codes.keys()]});
+ for(const entry of byName.values()){
+  const codes=entry.codes,ids=new Set();codes.forEach(set=>set.forEach(id=>ids.add(id)));
+  if(codes.size>1&&ids.size>1)conflicts.push({name:entry.name,codes:[...codes.keys()]});
  }
  if(conflicts.length&&!allowConflicts){
   const first=conflicts[0];
   return {status:"conflict",rows:[],question:"Bilgi Hazinesi'nde "+first.name+" için çelişen parça kodları kayıtlı: "+first.codes.join(" / ")+". Hatalı kod vermemek için bu kaydı doğrulamamız gerekiyor.",conflicts};
  }
- const conflictNames=new Set(conflicts.map(x=>x.name));
+ const conflictNames=new Set(conflicts.map(x=>rowIdentity({name:x.name,description:''})));
  const result=[];
- c.forEach(x=>x.rows.forEach(r=>{if(!conflictNames.has(norm(r.name))){const m=norm(r.description).match(/yalnizca sv ?\d{2,}/);result.push(Object.assign({},r,{compatibilityNote:m?"yalnızca "+m[0].replace("yalnizca ","").toUpperCase()+" uyumlu":""}));}}));
- const uniq=new Map();result.forEach(r=>uniq.set(norm(r.name)+"|"+r.code,r));
+ c.forEach(x=>x.rows.forEach(r=>{if(!conflictNames.has(rowIdentity(r))){const m=norm(r.description).match(/yalnizca sv ?\d{2,}/);result.push(Object.assign({},r,{compatibilityNote:m?"yalnızca "+m[0].replace("yalnizca ","").toUpperCase()+" uyumlu":""}));}}));
+ const uniq=new Map();result.forEach(r=>uniq.set(rowIdentity(r)+"|"+r.code,r));
  return {status:conflicts.length?"found_with_conflicts":"found",rows:[...uniq.values()],question:"",conflicts};
 }
 
