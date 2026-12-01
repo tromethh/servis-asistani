@@ -43,6 +43,17 @@ test("V12 head list retains SV46-only restriction", () => {
   const result = E.resolvePartCodes(records, "V12", "başlık", false);
   assert.ok(result.rows.some(r => r.code === "974690-02" && r.compatibilityNote === "yalnızca SV46 uyumlu"));
 });
+test("V12 blue HEPA filter resolves its own code", () => {
+  const result = E.resolvePartCodes(records, "V12", "mavi HEPA filtre", false);
+  assert.deepEqual(result.rows.map(r => r.code), ["972126-02"]);
+});
+test("V12 non-blue filter resolves separately", () => {
+  const result = E.resolvePartCodes(records, "V12", "standart filtre", false);
+  assert.deepEqual(result.rows.map(r => r.code), ["971517-01"]);
+});
+test("V15s model token is preserved", () => {
+  assert.equal(E.extractModels("V15s Submarine (SV47)")[0], "V15S");
+});
 test("V12 hazne lookup returns 965272-01", () => {
   const result = E.resolvePartCodes(records, "V12", "hazne", false);
   assert.equal(result.status, "found");
@@ -99,4 +110,13 @@ test("evidence prompt stays within the configured context budget", () => {
   }));
   const evidence = E.buildEvidenceContext(E.searchRecords(long, "teknik açıklama", "", {}), 7000);
   assert.ok(evidence.length <= 7000);
+});
+
+test("app routes missing part codes into research instead of returning early", () => {
+  const fs = require("node:fs");
+  const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
+  assert.match(app, /if\s*\(details\.code\)\s*\{/);
+  assert.match(app, /const semanticFollowup=/);
+  assert.match(app, /buildEvidenceContext\(factual,7600\)/);
+  assert.match(app, /resolvePartCodes\(state\.records/);
 });
