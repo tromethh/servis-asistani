@@ -1,0 +1,239 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const E = require("../question-engine.js");
+
+const records = [
+  {
+    id: "v12", category: "Yedek Parça ve Aksesuar",
+    group: "SV20/SV26/SV30/SV34/SV35/SV46",
+    title: "V12 Parça Listesi ve Açıklamaları",
+    content: "V12 (SV20/SV26/SV30/SV34/SV35/SV46)\n- Filtre | 971517-01 | Kirleticileri hapseder\n- Filtre | 972126-02 | Mavi renkli HEPA filtre\n- Hazne | 965272-01 | Şeffaf toz haznesi\n- Lazer Slim Fluffy | 972522-02 | Başlık\n- Motorbar | 972182-02 | Motorlu başlık\n- Submarine Başlık | 974690-02 | Yalnızca (SV46 modeli için uyumludur)"
+  },
+  {
+    id: "v8", category: "Parça Kodları", group: "V8 Cyclone (SV55)",
+    title: "V8 Cyclone (SV55) Parça Kodları",
+    content: "Motorbar | 975289-01 | Motorlu başlık\nFiltre (Gri) | 975288-01 | Arka filtre\nFiltre (Mavi) | 975288-02 | Arka filtre\nÖn Filtre (Mor) | 975286-01 | Ön filtre\nÖn Filtre (Mavi) | 975286-02 | Ön filtre\nHazne | 975440-01 | Hazne"
+  },
+  {
+    id: "v10", category: "Parça Kodları", group: "V10 Konical (SV55)",
+    title: "V10 Konical (SV55) Parça Kodları",
+    content: "Konik Motorhead | 975813-01 | Başlık\nFiltre | 975288-02 | Arka filtre\nHazne | 975440-02 | Hazne"
+  },
+  {
+    id: "history", category: "SoruCevapGecmisi", group: "Soru-Cevap",
+    title: "Mavi mor filtre farkı",
+    content: "{\"question\":\"Mavi mor filtre farkı\",\"answer\":\"FS Desteği Alınması Gerekli. Bilgi bankasında bu soruyu doğrulayacak yeterli kayıt bulunamadı.\"}"
+  },
+  {
+    id: "ocr", category: "Genel", group: "Geneli", title: "image-crop",
+    content: "{\"title\":\"Kablosuz Süpürge Ana Gövde Servis Süreci ve SKU Rehberi\",\"category\":\"Süreçler\",\"group\":\"Ana Gövde Servis Süreci\",\"content\":\"Ana gövde gönderim karar matrisi. Garanti var ise ücretsiz gönderim; garanti yeni bitmişse SPV; garanti yoksa ücretli RTB.\"}"
+  }
+];
+
+test("Turkish text normalization preserves searchable words", () => {
+  assert.equal(E.normalizeText("Çalışmıyor, Şeffaf Hazne"), "calismiyor seffaf hazne");
+});
+test("compact model code is recognized", () => {
+  assert.equal(E.extractModels("SV55HAZNE")[0], "SV55");
+});
+test("V12 part table parses exact hazne code", () => {
+  assert.ok(E.parsePartCodeRows(records[0]).some(r => r.name === "Hazne" && r.code === "965272-01"));
+});
+test("V12 head list retains SV46-only restriction", () => {
+  const result = E.resolvePartCodes(records, "V12", "başlık", false);
+  assert.ok(result.rows.some(r => r.code === "974690-02" && r.compatibilityNote === "yalnızca SV46 uyumlu"));
+});
+test("V12 blue HEPA filter resolves its own code", () => {
+  const result = E.resolvePartCodes(records, "V12", "mavi HEPA filtre", false);
+  assert.deepEqual(result.rows.map(r => r.code), ["972126-02"]);
+});
+test("V12 non-blue filter resolves separately", () => {
+  const result = E.resolvePartCodes(records, "V12", "standart filtre", false);
+  assert.deepEqual(result.rows.map(r => r.code), ["971517-01"]);
+});
+test("V15s model token is preserved", () => {
+  assert.equal(E.extractModels("V15s Submarine (SV47)")[0], "V15S");
+});
+test("V12 hazne lookup returns 965272-01", () => {
+  const result = E.resolvePartCodes(records, "V12", "hazne", false);
+  assert.equal(result.status, "found");
+  assert.deepEqual(result.rows.map(r => r.code), ["965272-01"]);
+});
+test("explicit V8 model does not match V10 despite shared SV55 code", () => {
+  assert.equal(E.modelMatches(records[2], "V8", true), false);
+  assert.equal(E.modelMatches(records[1], "V10", true), false);
+});
+test("separate SV22 records resolve to the same V15 product identity", () => {
+  const a = { id:"v15a", category:"Parça Kodları", group:"V15 (SV22)", title:"V15 (SV22) Yedek Parça Listesi", content:"Hazne | 965443-01 | Toz haznesi" };
+  const b = { id:"v15b", category:"Parça Kodları", group:"Geneli", title:"Dyson SV22 Aksesuar ve Yedek Parça Listesi", content:"Hazne | 965443-01 | Toz haznesi" };
+  const result = E.resolvePartCodes([a,b], "SV22", "hazne", false);
+  assert.equal(result.status, "found");
+  assert.deepEqual(result.rows.map(r => r.code), ["965443-01"]);
+});
+test("SV55 hazne lookup asks which product variant", () => {
+  const result = E.resolvePartCodes(records, "SV55", "hazne", false);
+  assert.equal(result.status, "clarify");
+  assert.match(result.question, /V8 Cyclone/);
+  assert.match(result.question, /V10 Konical/);
+});
+test("part-code intent is distinct from normal maintenance questions", () => {
+  assert.equal(E.isPartCodeIntent("V12 filtre kodu"), true);
+  assert.equal(E.isPartCodeIntent("SV55 parça kodları"), true);
+  assert.equal(E.isPartCodeIntent("V12 filtresi nasıl temizlenir"), false);
+  assert.equal(E.isPartCodeIntent("Mavi ve mor filtre arasındaki fark nedir"), false);
+  assert.equal(E.isPartCodeIntent("V12 hazne stok var mı"), false);
+});
+test("generic mavi/mor comparison does not inherit an earlier V12 model", () => {
+  assert.equal(E.resolveConversationModel("Mavi ve mor filtre arasındaki fark nedir", [
+    { q: "V12 filtresi nasıl temizlenir?", model: "V12" }
+  ]), "");
+});
+test("explicit short stock follow-up inherits the active model", () => {
+  assert.equal(E.resolveConversationModel("Stok?", [
+    { q: "V12 hazne kodu", model: "V12" }
+  ]), "V12");
+});
+test("uploaded FS Q&A in Sorulan Sorular remains factual knowledge", () => {
+  const fs = { id:"rec_fs_1", category:"Sorulan Sorular", group:"Soru-Cevap", title:"FS V12 hazne contası", content:"SORU: V12 hazne contası çıktı. YANIT: Garanti sürecini kontrol edin." };
+  const generated = { id:"nova_q_1", category:"Sorulan Sorular", group:"Soru-Cevap", title:"V12 hazne kodu", content:"SORU: V12 hazne kodu? YANIT: 965272-01" };
+  assert.equal(E.isHistoryRecord(fs), false);
+  assert.equal(E.isHistoryRecord(generated), true);
+});
+test("negative generated Q&A history is recognized and excluded from evidence", () => {
+  assert.equal(E.isNegativeHistory(records[3]), true);
+  const evidence = E.buildEvidenceContext(E.searchRecords(records, "mavi mor filtre", "", {}), 5000);
+  assert.doesNotMatch(evidence, /FS Desteği/);
+});
+test("the V8 record containing both colors outranks the V12 blue-only record", () => {
+  assert.equal(E.searchRecords(records, "mavi ve mor filtre farkı", "", {})[0].record.id, "v8");
+});
+test("nested OCR JSON metadata is unwrapped", () => {
+  const r = E.unwrapRecord(records[4]);
+  assert.equal(r.title, "Kablosuz Süpürge Ana Gövde Servis Süreci ve SKU Rehberi");
+  assert.equal(r.category, "Süreçler");
+  assert.equal(r.group, "Ana Gövde Servis Süreci");
+});
+test("nested OCR record is searchable by its real subject", () => {
+  assert.equal(E.searchRecords(records, "ana gövde gönderim süreci", "", {})[0].record.id, "ocr");
+});
+test("parser reads multi-line FS table rows", () => {
+  const r = { id:"pencil", category:"Parça Kodları", group:"PencilVac (SV50)", title:"PencilVac (SV50) Parça Kodları Listesi", content:
+    "Tablo Başlığı: PencilVac (SV50)\n1. Parça Adı: Hazne\n   Parça Kodu: 974280-01\n   Açıklama: Tozların tutulduğu bölüm\n\n2. Parça Adı: Filtre\n   Parça Kodu: 974281-01\n   Açıklama: Tozları içine hapseder"
+  };
+  const rows = E.parsePartCodeRows(r);
+  assert.deepEqual(rows.map(x => x.code), ["974280-01","974281-01"]);
+  assert.equal(rows[0].name, "Hazne");
+});
+test("parser ignores a code explicitly marked as not to be used", () => {
+  const r = { id:"warning", category:"Parça Kodları", title:"SV47 Parça Listesi", content:
+    "- Dijital Motorbar | 974950-01 | 974714-01 parça kodlarıyla ilerlenmemelidir."
+  };
+  assert.deepEqual(E.parsePartCodeRows(r).map(x => x.code), ["974950-01"]);
+});
+test("multi-part list preserves valid rows while flagging conflicting rows", () => {
+  const a = { id:"sv47a", category:"Parça Kodları", group:"V15s (SV47)", title:"V15s (SV47) Parça Listesi", content:"Hazne | 965443-01 | Toz haznesi\nDijital Motorbar | 974950-01 | Motorlu başlık" };
+  const b = { id:"sv47b", category:"Parça Kodları", group:"SV47", title:"SV47 Parça Kodları", content:"Hazne | 965443-01 | Toz haznesi\nDijital Motorbar | 974714-01 | Uyarı" };
+  const result = E.resolvePartCodes([a,b], "V15S", "", true, true);
+  assert.equal(result.status, "found_with_conflicts");
+  assert.ok(result.rows.some(x => x.name === "Hazne" && x.code === "965443-01"));
+  assert.ok(result.conflicts.some(x => x.name.toLowerCase() === "dijital motorbar"));
+  assert.equal(result.rows.some(x => x.name === "Dijital Motorbar"), false);
+});
+test("general motor query does not return Motorbar-only records", () => {
+  const r = [
+    { id:"motorbar", category:"Süreçler", group:"Geneli", title:"Garanti Süresi Biten Motorbar Başlık İçin Ücretli Destek Süreci", content:"Motorbar başlık arızası." },
+    { id:"motor", category:"Süreçler", group:"Geneli", title:"Garanti Süresi Dolan Cihaz İçin Ücretli Destek Süreci", content:"Motor arızası olan cihazın ücretli servis süreci." }
+  ];
+  assert.equal(E.searchRecords(r, "motor arızası ücretli tamir", "", {})[0].record.id, "motor");
+});
+test("parser supports code-first two-column FS tables", () => {
+  const r = { id:"v16", category:"Parça Kodları", group:"V16 Piston", title:"V16 Piston Animal Parça Kodları", content:
+    "Parça Kodu | Parça Adı\n974560-01 | Derin Temizlik Kiti\n974561-01 | Araç Temizlik Kiti"
+  };
+  assert.deepEqual(E.parsePartCodeRows(r).map(x => x.name+" "+x.code), ["Derin Temizlik Kiti 974560-01","Araç Temizlik Kiti 974561-01"]);
+});
+test("label-prefixed code cells are parsed", () => {
+  const r = { id:"v7", category:"Parça Kodları", group:"V7 (SV11)", title:"V7 Parça Listesi", content:
+    "- Batarya | Parça Kodu: 968670-02 | Uyumlu Cihazlar: SV11 | Açıklama: Şarj edilebilir batarya"
+  };
+  assert.deepEqual(E.parsePartCodeRows(r).map(x => x.code), ["968670-02"]);
+});
+test("standard and blue HEPA filters are distinct, not conflicting codes", () => {
+  const a = { id:"v12a", category:"Parça Kodları", group:"V12", title:"V12 Filtre Parça Listesi", content:"Filtre | 971517-01 | Kirleticileri hapseder" };
+  const b = { id:"v12b", category:"Parça Kodları", group:"V12", title:"V12 Filtre Parça Listesi Ek", content:"Filtre | 972126-02 | Mavi renkli HEPA filtre" };
+  const result = E.resolvePartCodes([a,b], "V12", "filtre", false, false);
+  assert.equal(result.status, "found");
+  assert.deepEqual(result.rows.map(x => x.code).sort(), ["971517-01","972126-02"]);
+});
+test("V8 family lookup asks for product generation and explicit Cyclone narrows it", () => {
+  const a = { id:"old", category:"Parça Kodları", group:"V8 (SV10/SV25)", title:"V8 (SV10/SV25) Parça Listesi", content:"Hazne | 967699-01 | Toz haznesi" };
+  const b = { id:"new", category:"Parça Kodları", group:"V8 Cyclone (SV55)", title:"V8 Cyclone (SV55) Parça Listesi", content:"Hazne | 975440-01 | Toz haznesi" };
+  assert.equal(E.resolvePartCodes([a,b], "V8", "hazne", false, false, "").status, "clarify");
+  const narrowed = E.resolvePartCodes([a,b], "V8", "hazne", false, false, "cyclone");
+  assert.equal(narrowed.status, "found");
+  assert.deepEqual(narrowed.rows.map(x => x.code), ["975440-01"]);
+});
+test("SV55 service code does not match older V8 SV10/SV25 records", () => {
+  const old = { id:"old", category:"Parça Kodları", group:"V8 (SV10/SV25)", title:"V8 (SV10/SV25) Parça Listesi", content:"Hazne | 967699-01 | Toz haznesi" };
+  assert.equal(E.modelMatches(old, "SV55", true), false);
+});
+test("maintenance search prioritizes procedures over a part list", () => {
+  const r = [
+    { id:"parts", category:"Parça Kodları", group:"V12", title:"V12 Parça Listesi", content:"Filtre | 971517-01 | Filtre" },
+    { id:"care", category:"Bakım", group:"V12", title:"V12 Filtre Bakım Rehberi", content:"Filtre ayda bir duru soğuk su ile yıkanmalıdır. En az 24 saat kurutulmalıdır." }
+  ];
+  const results = E.searchRecords(r, "V12 filtresi nasıl temizlenir", "V12", {});
+  assert.equal(results[0].record.id, "care");
+  assert.equal(E.hasProceduralEvidence(results, "V12 filtresi nasıl temizlenir"), true);
+});
+test("MyDyson pairing questions require actual connection evidence", () => {
+  assert.equal(E.isMyDysonConnectIntent("MyDyson uygulamasını cihazıma nasıl bağlayabilirim"), true);
+  assert.equal(E.hasSetupEvidence([{title:"MyDyson Care Bakım Programı",content:"Uygulama üzerinden bakım programı."}], "MyDyson uygulamasını cihazıma nasıl bağlayabilirim"), false);
+  assert.equal(E.hasSetupEvidence([{title:"MyDyson bağlantı rehberi",content:"Bluetooth ve Wi-Fi açıkken cihazı MyDyson uygulamasıyla eşleştirin."}], "MyDyson uygulamasını cihazıma nasıl bağlayabilirim"), true);
+  const deviceSpecific = [{title:"Dyson Spot+Scrub AI Robot",content:"MyDyson bağlantısı için Bluetooth izni verin ve cihazı eşleştirin."}];
+  assert.equal(E.hasSetupEvidence(deviceSpecific, "MyDyson uygulamasını cihazıma nasıl bağlayabilirim"), false);
+  assert.equal(E.hasSetupEvidence(deviceSpecific, "Spot+Scrub AI cihazımı MyDyson uygulamasına nasıl bağlarım"), true);
+});
+test("general main-body process ranks above a region-specific record", () => {
+  const r = [
+    { id:"region", category:"Süreçler", group:"Gaziantep Bölgesi", title:"Gaziantep Bölgesi Garanti Kapsamında Parça Gönderim Süreci", content:"Ana gövde gönderim işlemleri." },
+    { id:"general", category:"Süreçler", group:"Geneli", title:"Ana Gövde Gönderimlerinde Dikkat Edilecek Hususlar", content:"Ana gövde gönderim süreci." }
+  ];
+  assert.equal(E.searchRecords(r, "ana gövde gönderim süreci", "", {})[0].record.id, "general");
+});
+test("OCR nonbreaking hyphens are normalized in Dyson part codes", () => {
+  const r = { id:"ocr-hyphen", category:"Parça Kodları", group:"V12", title:"V12 Parça Listesi", content:"Hazne | 965272‑01 | Toz haznesi" };
+  assert.deepEqual(E.parsePartCodeRows(r).map(x => x.code), ["965272-01"]);
+});
+test("general warranty process is not treated as a part-code list", () => {
+  const r = { id:"process", category:"Garanti ve Yedek Parça Süreçleri", title:"Dyson Garanti ve Yedek Parça Süreçleri Bilgilendirmesi", content:"Garanti sonrası destek ve servis süreçleri." };
+  assert.equal(E.isPartRecord(r), false);
+});
+test("parser supports label-first, code-first and inline code formats", () => {
+  const r = { category: "Parça Listesi", title: "Format test", content:
+    "- Parça Adı: Hazne | Parça Kodu: 967363-01 | Şeffaf hazne\n" +
+    "- 975374-01: Kapak Beyaz\n" +
+    "- Hazne (Parça Kodu: 968778-01): Toz haznesi"
+  };
+  const parsed = E.parsePartCodeRows(r);
+  assert.ok(parsed.some(x => x.name === "Hazne" && x.code === "967363-01"));
+  assert.ok(parsed.some(x => x.name === "Kapak Beyaz" && x.code === "975374-01"));
+  assert.ok(parsed.some(x => x.name === "Hazne" && x.code === "968778-01"));
+});
+test("evidence prompt stays within the configured context budget", () => {
+  const long = Array.from({length: 30}, (_,i) => ({
+    id: "r"+i, category: "Teknik Özellikler", group: "Geneli",
+    title: "Teknik kayıt "+i, content: "Teknik açıklama ".repeat(800)
+  }));
+  const evidence = E.buildEvidenceContext(E.searchRecords(long, "teknik açıklama", "", {}), 7000);
+  assert.ok(evidence.length <= 7000);
+});
+
+test("app routes missing part codes into research instead of returning early", () => {
+  const fs = require("node:fs");
+  const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
+  assert.match(app, /if\s*\(details\.code\)\s*\{/);
+  assert.match(app, /const semanticFollowup=/);
+  assert.match(app, /buildEvidenceContext\(factual,7600\)/);
+  assert.match(app, /resolvePartCodes\(state\.records/);
+});

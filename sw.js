@@ -1,10 +1,11 @@
 
-const CACHE = 'dyson-servis-v45';
+const CACHE = 'dyson-servis-v46';
 
 const CORE = [
   './',
   './index.html',
   './app.js',
+  './question-engine.js',
   './config.js',
   './manifest.webmanifest',
   './icon.svg'
@@ -43,6 +44,7 @@ self.addEventListener('fetch', event => {
   const url = new URL(request.url);
   const isMainFile = [
     '/app.js',
+    '/question-engine.js',
     '/index.html',
     '/config.js'
   ].some(path => url.pathname.endsWith(path));
