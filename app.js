@@ -1701,7 +1701,7 @@ async function runApprovedResearch(ctx){
   }else{
    webContext=relevant.slice(0,4).map((r,i)=>'[DYSON TÜRKİYE '+(i+1)+'] '+r.title+'\n'+r.url+'\n'+String(r.content||'').slice(0,4200)).join('\n\n');
    if(relevant.length){
-    const prompt='Kullanıcının sorusunu yalnızca aşağıdaki resmî Dyson Türkiye sayfalarına dayanarak yanıtla. Bilgi Hazinesi içeriğini kullanma; web yanıtını ayrı tut. Önce doğrudan sonucu ver. Desteklenmeyen kod, stok, uyumluluk veya teknik özellik üretme. Kısa cevap ver; ayrıntı istenmedikçe 1-3 cümle.\nSORU: '+effectiveQuestion+'\nMODEL: '+(model||'Belirtilmedi')+'\nDYSON TÜRKİYE KAYNAKLARI:\n'+webContext;
+    const prompt='Kullanıcının sorusunu yalnızca aşağıdaki resmî Dyson Türkiye sayfalarına dayanarak yanıtla. Bilgi Hazinesi içeriğini kullanma; web yanıtını ayrı tut. Önce doğrudan çözümü ver. Kullanıcı nasıl yapılacağını soruyorsa kaynakta bulunan işlemleri numaralı, uygulanabilir adımlar hâlinde açıkla; sırf kısa olsun diye adımları atlama. Kurulum, bağlantı veya haritalama gibi işlemlerde hazırlık, uygulama adımları, işlem sırasında dikkat edilecekler ve tamamlanma işaretini belirt. Yalnızca kaynakta açıkça anlatılan adımları kullan; eksik adımı tahmin etme. Kaynak yalnızca belirli bir Dyson robot modeline aitse model kapsamını açıkça belirt ve diğer modellere genelleme. Desteklenmeyen kod, stok, uyumluluk veya teknik özellik üretme. Gereksiz giriş yapma.\nSORU: '+effectiveQuestion+'\nMODEL: '+(model||'Belirtilmedi')+'\nDYSON TÜRKİYE KAYNAKLARI:\n'+webContext;
     try{
      answer=await callAI([{text:prompt}],'Yalnızca resmî Dyson Türkiye kaynaklarının açıkça desteklediği teknik bilgileri ver.');
     }catch(error){
