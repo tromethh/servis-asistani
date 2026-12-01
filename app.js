@@ -1589,13 +1589,13 @@ function parsePartCodeRows(record){
  const E=window.DysonQuestionEngine;
  return E?E.parsePartCodeRows(record):[];
 }
-function resolveMultiPartCodeList(question,matches){
+function resolveMultiPartCodeList(question,matches,effectiveQuestion=''){
  const E=window.DysonQuestionEngine;
- const model=extractDysonModel(question);
+ const model=extractDysonModel(question)||extractDysonModel(effectiveQuestion);
  const listIntent=/(?:kodlar|kodları|listesi|liste|tüm parçalar|hepsi|tamamı)/i.test(question);
  if(!E||!model||!listIntent)return '';
- const type=detectPartType(question);
- const result=E.resolvePartCodes(state.records||matches||[],model,type,!type,true,resolvePartVariantHint(question));
+ const type=detectPartType(question)||detectPartType(effectiveQuestion);
+ const result=E.resolvePartCodes(state.records||matches||[],model,type,!type,true,resolvePartVariantHint(question+' '+effectiveQuestion));
  if(result.status==='clarify'||result.status==='conflict')return result.question||'Kayıtlarda çelişki var. Cihazınızın tam ürün adını paylaşır mısınız?';
  if(result.status!=='found'&&result.status!=='found_with_conflicts')return '';
  const grouped=new Map();
@@ -1656,7 +1656,7 @@ function resolvePartDetails(question,effectiveQuestion,matches){
   if(exact){type=type||detectPartType(exact.row.name);code=queryCode;}
  }
  if(type&&model&&!code&&E){
-  const result=E.resolvePartCodes(source,model,type,false,false,resolvePartVariantHint(q));
+  const result=E.resolvePartCodes(source,model,type,false,false,resolvePartVariantHint(q+' '+context));
   if(result.status==='clarify'||result.status==='conflict')ambiguousMessage=result.question;
   else if(result.status==='found'){
    let rows=result.rows;
@@ -2007,7 +2007,7 @@ async function sendQuestion(){
   // Yapay zekâ yorumunun tahmin ettiği model aktif modele dönüştürülmez; model yalnızca kullanıcı mesajı veya açık takip bağlamından alınır.
   const researchQuestion=[context.effectiveQuestion,...(interpretation?.search_queries||[])].filter(Boolean).join(' | ');
   let matches=expandedRecordSearch(context.effectiveQuestion,model,interpretation);
-  const robotClarification=resolveRobotMappingModelClarification(q||context.effectiveQuestion,matches);
+  const robotClarification=resolveRobotMappingModelClarification(context.effectiveQuestion||q,matches);
   if(robotClarification){
    const answer=robotClarification;
    setBubbleAnswer(loading,answer);loading.classList.add('no-result-card');
@@ -2033,7 +2033,7 @@ async function sendQuestion(){
   // Toplu parça kodu isteği, tek bir parçanın kodunu arayan erken dönüşten önce çözülmeli.
   // Aksi halde "SV55 parça kodları" details.code boş olduğu için listeleyiciye ulaşamaz.
   if(partCodeQuestion&&model){
-   const listAnswer=resolveMultiPartCodeList(q,matches);
+   const listAnswer=resolveMultiPartCodeList(q,matches,context.effectiveQuestion);
    if(listAnswer){
     setBubbleAnswer(loading,listAnswer);loading.classList.add('knowledge-result');
     state.chat.push({q,answer:listAnswer,model,effectiveQuestion:context.effectiveQuestion,partType:'çoklu parça listesi',partCode:''});
