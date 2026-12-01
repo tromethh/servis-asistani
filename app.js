@@ -142,7 +142,15 @@ throw new Error('Supabase geçersiz bir yanıt döndürdü.');
 }
 }
 
-function normalize(r){const title=String(r.title||'Başlıksız kayıt'),content=String(r.content||'');const a=normalizeAssignment(String(r.category||'Genel'),String(r.group||'Geneli'),title,content);return {id:String(r.id||''),category:a.category,group:a.group,title,content,updated_at:r.updated_at||r.updatedAt||r.uploadedAt||new Date().toISOString(),deleted_at:r.deleted_at||null};}
+function normalize(r){
+ const E=window.DysonQuestionEngine;
+ const raw=Object.assign({},r||{});
+ const unwrapped=E?E.unwrapRecord(raw):raw;
+ const title=String(unwrapped.title||raw.title||'Başlıksız kayıt');
+ const content=String(unwrapped.content||raw.content||'');
+ const a=normalizeAssignment(String(unwrapped.category||raw.category||'Genel'),String(unwrapped.group||raw.group||'Geneli'),title,content);
+ return {id:String(raw.id||''),category:a.category,group:a.group,title,content,updated_at:raw.updated_at||raw.updatedAt||raw.uploadedAt||new Date().toISOString(),deleted_at:raw.deleted_at||null};
+}
 
 function persistRecords(){saveJSON('nova_records_cache',state.records);}
 
@@ -549,9 +557,40 @@ async function testAllAIProviders(){
 }
 
 function parseJSON(raw){
-const m=raw.match(/\{[\s\S]*\}/);
-if(!m)return null;
-try{return JSON.parse(m[0]);}catch{return null;}
+ let text=String(raw||'').trim();
+ text=text.replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'').trim();
+ const decode=value=>{
+  try{
+   let parsed=JSON.parse(value);
+   for(let i=0;i<2&&typeof parsed==='string';i++)parsed=JSON.parse(parsed);
+   return parsed;
+  }catch{return null;}
+ };
+ const direct=decode(text);
+ if(direct&&typeof direct==='object')return direct;
+ const start=text.indexOf('{');
+ if(start<0)return null;
+ let depth=0,inString=false,escaped=false;
+ for(let i=start;i<text.length;i++){
+  const ch=text[i];
+  if(inString){
+   if(escaped){escaped=false;continue;}
+   if(ch==='\\'){escaped=true;continue;}
+   if(ch==='"')inString=false;
+   continue;
+  }
+  if(ch==='"'){inString=true;continue;}
+  if(ch==='{')depth++;
+  else if(ch==='}'){
+   depth--;
+   if(depth===0){
+    const parsed=decode(text.slice(start,i+1));
+    if(parsed&&typeof parsed==='object')return parsed;
+    break;
+   }
+  }
+ }
+ return null;
 }
 
 function categoryNames(){return [...DEFAULT_CATEGORIES];}
@@ -884,13 +923,19 @@ async function analyzeBatchFiles(){
     raw=await callAI([part,{text:prompt}],'Sen teknik servis fotoğraflarını tek tek analiz eden asistansın. Her görsel için yalnızca o görselin bilgisini çıkar. Geçerli JSON döndür.');
    }else throw new Error(f.name+' desteklenmeyen dosya türünde.');
    const parsed=parseJSON(raw)||{};
-    const assignment=normalizeNewAssignment(parsed.category||'Genel',parsed.group||'Geneli',parsed.title||f.name,parsed.content||raw);
+    const normalized=window.DysonQuestionEngine?.unwrapRecord({
+     title:String(parsed.title||f.name.replace(/\.[^.]+$/,'')),
+     category:String(parsed.category||'Genel'),
+     group:String(parsed.group||'Geneli'),
+     content:String(parsed.content||raw)
+    })||parsed;
+    const assignment=normalizeNewAssignment(normalized.category||'Genel',normalized.group||'Geneli',normalized.title||f.name,normalized.content||raw);
     state.batchDrafts.push({
     fileName:f.name,
-    title:String(parsed.title||f.name.replace(/\.[^.]+$/,'')),
+    title:String(normalized.title||f.name.replace(/\.[^.]+$/,'')),
     category:assignment.category,
      group:assignment.group,
-    content:String(parsed.content||raw),
+    content:String(normalized.content||raw),
     include:true
    });
   }
@@ -978,6 +1023,7 @@ throw new Error(f.name+' desteklenmeyen dosya türünde.');
 }
 
 if(imageParts.length){
+if(imageParts.length>5)throw new Error('Tek analizde en fazla 5 fotoğraf ekleyebilirsiniz. Daha fazlasını iki grupta yükleyin.');
 setUploadProgress(true,'Fotoğraflar birlikte analiz ediliyor',imageParts.length+' görsel tek yapay zekâ isteğinde işleniyor.',82,1);
 const prompt='Aşağıda aynı teknik kayıt için yüklenmiş birden fazla fotoğraf var. Fotoğrafları ayrı ayrı değil, tek bir dokümanın/sürecin parçaları olarak birlikte değerlendir. Dosya sırasını koru: '+imageNames.map((n,i)=>(i+1)+'. '+n).join('; ')+'.\n\n'+
 'Görsellerdeki metinleri, tabloları, işaretleri, cihaz/parça görsellerini ve ilişkilerini birlikte incele. Soru-cevapları, hata kodlarını, model/parça numaralarını ve görsel işaretleri mümkün olduğunca eksiksiz çıkar. Tekrarlanan bilgileri birleştir; çelişen veya okunamayan kısımları belirt. Görselde olmayan bilgi uydurma.\n'+
@@ -986,10 +1032,16 @@ const prompt='Aşağıda aynı teknik kayıt için yüklenmiş birden fazla foto
 const raw=await callAI([...imageParts,{text:prompt}],'Sen teknik servis dokümanlarını birden fazla görseli birlikte değerlendirerek analiz eden asistansın. Sadece kaynakta bulunan bilgiyi çıkar; tahminleri gerçek gibi sunma. Geçerli JSON döndür.');
 const parsed=parseJSON(raw);
 if(parsed){
-if(parsed.title)aiTitle=String(parsed.title);
-if(parsed.category)aiCategory=String(parsed.category);
-if(parsed.group)aiGroup=String(parsed.group);
-extracted.push('BİRLİKTE ANALİZ EDİLEN FOTOĞRAFLAR: '+imageNames.join(', ')+'\n'+(parsed.content||raw));
+const normalized=window.DysonQuestionEngine?.unwrapRecord({
+ title:String(parsed.title||aiTitle||''),
+ category:String(parsed.category||aiCategory||'Genel'),
+ group:String(parsed.group||aiGroup||'Geneli'),
+ content:String(parsed.content||raw)
+})||parsed;
+if(normalized.title)aiTitle=String(normalized.title);
+if(normalized.category)aiCategory=String(normalized.category);
+if(normalized.group)aiGroup=String(normalized.group);
+extracted.push('BİRLİKTE ANALİZ EDİLEN FOTOĞRAFLAR: '+imageNames.join(', ')+'\n'+(normalized.content||raw));
 }else{
 extracted.push('BİRLİKTE ANALİZ EDİLEN FOTOĞRAFLAR: '+imageNames.join(', ')+'\n'+raw);
 }
