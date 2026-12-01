@@ -1611,8 +1611,38 @@ function resolveContextualFilterCodeList(question){
  // Önceki mesaj bağlamı tek başına kod doğrulaması değildir; standart yanıt akışına bırak.
  return '';
 }
+function parsePartCodeRows(record){
+ const rows=[];
+ const content=String(record?.content||'');
+ for(const line of content.split(/\r?\n/)){
+  const cells=line.split('|').map(x=>x.trim().replace(/^[-*•]\s*/, '')).filter(Boolean);
+  const codeIndex=cells.findIndex(cell=>/\b\d{5,}-\d{2,}\b/.test(cell));
+  if(codeIndex<1)continue;
+  const code=cells[codeIndex].match(/\b\d{5,}-\d{2,}\b/)?.[0]||'';
+  if(!code)continue;
+  let name=cells[0].replace(/^parça\s*adı\s*:\s*/i,'').trim();
+  if(!name||/^(parça adı|parça kodu|uyumlu cihazlar|açıklama)$/i.test(name))continue;
+  // Başlık satırlarını ve model açıklamalarını parça olarak listeleme.
+  if(/^(model|parça adı|parça kodu)$/i.test(name))continue;
+  rows.push({name,code});
+ }
+ return [...new Map(rows.map(row=>[row.name.toLocaleLowerCase('tr-TR')+'|'+row.code,row])).values()];
+}
 function resolveMultiPartCodeList(question,matches){
- return '';
+ const model=extractDysonModel(question);
+ if(!model)return '';
+ const records=[...new Map((matches||[])
+  .filter(record=>isPartCodeRecord(record)&&recordPrimaryModelMatches(record,model))
+  .map(record=>[record.id,record])).values()];
+ const candidates=records.map(record=>({record,rows:parsePartCodeRows(record)})).filter(item=>item.rows.length);
+ if(!candidates.length)return '';
+ const signatures=new Set(candidates.map(item=>item.rows.map(row=>row.name+'|'+row.code).sort().join(';')));
+ if(signatures.size>1){
+  const names=candidates.map(item=>item.record.title).filter(Boolean);
+  return 'Bu model koduyla birbiriyle uyuşmayan birden fazla parça listesi kayıtlı: '+[...new Set(names)].join(' / ')+'. Yanlış kod vermemek için cihazınızın ürün adı hangisi?';
+ }
+ const selected=candidates[0];
+ return selected.rows.map(row=>row.name+' · '+row.code).join('\n');
 }
 function resolveFilterComparison(matches){
  return '';
