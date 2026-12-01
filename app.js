@@ -1645,9 +1645,15 @@ function resolvePartDetails(question,effectiveQuestion,matches){
   else if(result.status==='found'){
    let rows=result.rows;
    const qn=E.normalizeText(q);
-   const specific=['lazer slim fluffy','optic fluffy','motorbar','motorhead','submarine','mini motorhead','soft roller','fluffy'];
+   const specific=['kivrilabilen isikli aralik temizleme aparati','dijital motorbar rulosu','dijital motorbar','motorbar rulosu','lazer slim fluffy','optic fluffy','mini motorhead','soft roller','motorbar','motorhead','submarine','fluffy'];
    const requested=specific.find(term=>qn.includes(E.normalizeText(term)));
-   if(requested)rows=rows.filter(row=>E.normalizeText(row.name).includes(E.normalizeText(requested)));
+   if(requested){
+    const term=E.normalizeText(requested);
+    rows=rows.filter(row=>{
+     const name=E.normalizeText(row.name);
+     return name===term||(term!=='dijital motorbar'&&name.includes(term));
+    });
+   }
    const distinctNames=[...new Set(rows.map(row=>E.normalizeText(row.name)))];
    const distinctCodes=[...new Set(rows.map(row=>row.code))];
    const plural=/(?:kodlar|kodları|listesi|liste|tüm|hepsi)/i.test(q);
