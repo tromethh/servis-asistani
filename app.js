@@ -2064,11 +2064,12 @@ async function sendQuestion(){
   // Çatlak/kırık/sallanan fiziksel parçayı yalnızca metinden teşhis etmeye çalışma.
   // Fotoğraf olmadan önce görsel iste; yanlış parça bağlantısı veya parça kodu üretme.
   const physicalDamageIntent=/(çatlak|çatladı|kırık|kırıldı|kop(tu|muş)|yerinden çıktı|sallanıyor|sallanma|gevşedi|gevşek|oynuyor|tut(muyor|ma)\b)/i.test(q);
-  if(physicalDamageIntent&&!photo){
-   const answer='Bu tarifle parçayı kesin olarak belirleyemem. Yanlış parça yönlendirmemek için çatlayan ve sallanan bölgenin fotoğrafını ekler misiniz? Mümkünse cihazın model kodunu da paylaşın. Parça gevşek veya yapısal olarak hasarlıysa kontrol edilene kadar cihazı kullanmayın.';
+  const requiresVisualIdentification=physicalDamageIntent&&!photo&&/(hangi parça|parça kod|parça numarası|hangi kod|bunun kodu|kodunu öğren)/i.test(q);
+  if(requiresVisualIdentification){
+   const answer='Parçayı doğru tanımlayıp yanlış kod vermemek için hasarlı bölgenin fotoğrafını ekler misiniz? Cihazın model kodu da görünüyorsa paylaşın.';
    setBubbleAnswer(loading,answer);
-   state.chat.push({q,answer,model,effectiveQuestion:context.effectiveQuestion,partType:'fiziksel hasar · fotoğraf gerekli',partCode:''});
-   const saved=loadJSON('nova_chat',[]);saved.push({q,answer,model,effectiveQuestion:context.effectiveQuestion,partType:'fiziksel hasar · fotoğraf gerekli',partCode:'',at:new Date().toISOString()});saveJSON('nova_chat',saved.slice(-30));
+   state.chat.push({q,answer,model,effectiveQuestion:context.effectiveQuestion,partType:'fiziksel parça tanımlama · fotoğraf gerekli',partCode:''});
+   const saved=loadJSON('nova_chat',[]);saved.push({q,answer,model,effectiveQuestion:context.effectiveQuestion,partType:'fiziksel parça tanımlama · fotoğraf gerekli',partCode:'',at:new Date().toISOString()});saveJSON('nova_chat',saved.slice(-30));
    attachAnswerFeedback(loading,q,answer,null);
    return;
   }
