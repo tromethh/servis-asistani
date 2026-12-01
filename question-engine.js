@@ -154,6 +154,14 @@ function resolveParts(records,model,type,all,allowConflicts,variantHint){
  return {status:conflicts.length?"found_with_conflicts":"found",rows:[...uniq.values()],question:"",conflicts};
 }
 
+function isMyDysonConnectIntent(q){const s=norm(q);return /(mydyson|uygulama|app)/.test(s)&&/(bagla|baglan|eslestir|connect|pair)/.test(s);}
+function isRobotMappingIntent(q){const s=norm(q);return /(robot|360 vis nav|spot scrub)/.test(s)&&/(harita|harital|mapping|map)/.test(s);}
+function hasSetupEvidence(records,q){
+ const s=norm(q),text=norm((records||[]).map(item=>{const r=unwrap(item.record||item);return String(r.title||"")+" "+String(r.group||"")+" "+String(r.content||"");}).join(" "));
+ if(isMyDysonConnectIntent(q))return /(mydyson|uygulama)/.test(text)&&/(bluetooth|wifi|pair|eslestir|bagla|connect|seri numara|qr)/.test(text);
+ if(isRobotMappingIntent(q))return /(harita|mapping|mapped|map)/.test(text)&&/(olustur|baslat|haritalandir|scan|lidar|mapping|map)/.test(text);
+ return false;
+}
 function isMaintenanceIntent(q){return /temiz|yika|wash|clean|bakim|kurut|rinse|replace|degistir|maintenance/.test(norm(q));}
 function hasProceduralEvidence(records,q){
  const text=norm((records||[]).map(item=>{const r=unwrap(item.record||item);return String(r.content||"");}).join(" "));
@@ -195,6 +203,12 @@ function search(records,q,model,opts){
   });
   if(original.length)score+=originalMatched/original.length*12;
   if(original.length>1&&originalMatched===original.length)score+=8;
+  for(let i=0;i<original.length-1;i++){
+   const phrase=" "+original[i]+" "+original[i+1]+" ";
+   if((" "+tok(r.title).join(" ")+" ").includes(phrase))score+=9;
+   else if((" "+tok(r.group).join(" ")+" ").includes(phrase))score+=4;
+  }
+  if(/\\b(bolgesi|ilcesi|mahalle|semt|district|region)\\b/.test(norm(String(r.title||"")+" "+String(r.group||"")))&&!/(\\b(bursa|ankara|izmir|gaziantep|istanbul|antalya|adana|konya|eskisehir|samsun|trabzon)\\b)/.test(qnorm))score-=18;
   const titlePhrase=" "+tok(r.title).join(" ")+" ",groupPhrase=" "+tok(r.group).join(" ")+" ";
   const queryPhrase=" "+query+" ";
   if(query&&titlePhrase.includes(queryPhrase))score+=24;
@@ -213,5 +227,5 @@ function search(records,q,model,opts){
 }
 
 function evidence(ranked,max){const limit=Math.max(1200,Math.min(Number(max)||9000,9000)),out=[];let used=0;(ranked||[]).filter(x=>{const r=x.record||x;return !x.history&&!negativeHistory(r);}).slice(0,7).forEach((x,i)=>{const r=unwrap(x.record||x),head="[KAYNAK "+(i+1)+"] "+(r.title||"Başlıksız")+"\nKategori: "+(r.category||"")+" / "+(r.group||"")+"\n",body=String(r.content||"").replace(/\\r\\n/g,"\n").replace(/\\n/g,"\n").trim(),n=Math.max(0,limit-used-head.length-100);if(!n)return;const block=head+(body.length>n?body.slice(0,n)+"…":body);if(used+block.length<=limit){out.push(block);used+=block.length+10;}});return out.join("\n\n---\n\n")||"İlgili doğrulanmış kayıt bulunamadı.";}
-return {normalizeText:norm,tokens:tok,extractModels:models,aliasesFor:aliases,unwrapRecord:unwrap,modelMatches:modelMatch,isHistoryRecord:history,isNegativeHistory:negativeHistory,parseQuestionAnswer:qa,isPartRecord:partRecord,parsePartCodeRows:parseRows,detectPartType:detectPartType,partRowsForType:rowsFor,productVariant:variant,resolvePartCodes:resolveParts,isExplicitContinuation:explicitContinuation,isPartCodeIntent:isPartCodeIntent,isMaintenanceIntent:isMaintenanceIntent,hasProceduralEvidence:hasProceduralEvidence,resolveConversationModel:conversationModel,searchRecords:search,buildEvidenceContext:evidence};
+return {normalizeText:norm,tokens:tok,extractModels:models,aliasesFor:aliases,unwrapRecord:unwrap,modelMatches:modelMatch,isHistoryRecord:history,isNegativeHistory:negativeHistory,parseQuestionAnswer:qa,isPartRecord:partRecord,parsePartCodeRows:parseRows,detectPartType:detectPartType,partRowsForType:rowsFor,productVariant:variant,resolvePartCodes:resolveParts,isExplicitContinuation:explicitContinuation,isPartCodeIntent:isPartCodeIntent,isMaintenanceIntent:isMaintenanceIntent,hasProceduralEvidence:hasProceduralEvidence,isMyDysonConnectIntent:isMyDysonConnectIntent,isRobotMappingIntent:isRobotMappingIntent,hasSetupEvidence:hasSetupEvidence,resolveConversationModel:conversationModel,searchRecords:search,buildEvidenceContext:evidence};
 });
