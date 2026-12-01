@@ -1688,6 +1688,33 @@ function resolvePartDetails(question,effectiveQuestion,matches){
    }
   }
  }
+ if(model&&!code&&!type&&E){
+  const result=E.resolvePartCodes(source,model,'',true,true,resolvePartVariantHint(q+' '+context));
+  if(result.status==='clarify')ambiguousMessage=result.question;
+  else if(result.status==='found'||result.status==='found_with_conflicts'){
+   const combined=E.normalizeText(q+' '+context);
+   const ignored=new Set(['parca','kodu','kodlari','yedek','aksesuar','liste','cihaz','dyson','model','icin','ve','bir']);
+   const scoreName=name=>{
+    const n=E.normalizeText(name),tokens=n.split(' ').filter(t=>t.length>2&&!ignored.has(t));
+    if(n&&combined.includes(n))return 1.2+tokens.length/100;
+    if(!tokens.length)return 0;
+    const matched=tokens.filter(t=>combined.includes(t)).length;
+    return matched/tokens.length;
+   };
+   const rowCandidates=(result.rows||[]).map(row=>({row,score:scoreName(row.name)})).filter(x=>x.score>=0.65).sort((a,b)=>b.score-a.score);
+   const conflictCandidates=(result.conflicts||[]).map(item=>({item,score:scoreName(item.name)})).filter(x=>x.score>=0.65).sort((a,b)=>b.score-a.score);
+   if(conflictCandidates.length&&(!rowCandidates.length||conflictCandidates[0].score>=rowCandidates[0].score)){
+    const conflict=conflictCandidates[0].item;type=conflict.name;
+    ambiguousMessage='Bilgi Hazinesi’nde '+conflict.name+' için çelişen parça kodları kayıtlı: '+conflict.codes.join(' / ')+'. Hatalı kod vermemek için bu kaydı doğrulamamız gerekiyor.';
+   }else if(rowCandidates.length){
+    const best=rowCandidates[0].score,selected=rowCandidates.filter(x=>Math.abs(x.score-best)<0.03).map(x=>x.row);
+    const codes=[...new Set(selected.map(x=>x.code))];
+    type=selected[0].name;
+    if(codes.length===1)code=codes[0];
+    else ambiguousMessage='Bu parça adı için birden fazla kod eşleşiyor: '+selected.map(x=>x.name+' · '+x.code).join('; ')+'. Cihazınızdaki parçanın tam adını doğrulayabilir misiniz?';
+   }
+  }
+ }
  return {type:type||'',code,model,ambiguousMessage};
 }
 function addSuggestedQuestions(bubble,question,answer,model,matches,webContext=''){
