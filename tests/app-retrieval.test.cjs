@@ -138,3 +138,31 @@ test("answer routing no longer overrides KB evidence for repair, V12 care or rob
   assert.doesNotMatch(appSource,/const\s+warrantyRepairQuestion\s*=/);
   assert.match(appSource,/await assessKnowledge\(context\.effectiveQuestion,model,matches,context\.historyText,photoParts\)/);
 });
+
+
+test("blue and purple filter comparison is grounded in the matching Dyson part record", () => {
+  const records = [
+    {
+      id:"v8-filters",category:"Parça Kodları",group:"V8 Cyclone (SV55)",
+      title:"V8 Cyclone (SV55) Filtre Parça Listesi",
+      content:"- Parça Adı: Ön Filtre (Mor) | Parça Kodu: 975286-01 | Uyumlu Cihazlar: SV55\n"+
+        "- Parça Adı: Ön Filtre (Mavi) | Parça Kodu: 975286-02 | Uyumlu Cihazlar: SV55\n"+
+        "- Parça Adı: Filtre (Mavi) | Parça Kodu: 975288-02 | Arka filtre"
+    },
+    {
+      id:"unrelated-color",category:"Ürün Bilgileri",group:"Geneli",
+      title:"Mavi ve Mor Temizlik Aksesuarları",content:"Mavi ve mor renkli temizlik aksesuarları."
+    }
+  ];
+  const compare = appFunction(
+    "function resolveFilterComparison",
+    "function resolvePartVariantHint",
+    ["window","state"],
+    [{ DysonQuestionEngine:E }, { records }]
+  );
+  const answer = compare([]);
+  assert.match(answer,/975286-01/);
+  assert.match(answer,/975286-02/);
+  assert.match(answer,/V8 Cyclone/);
+  assert.doesNotMatch(answer,/unrelated-color/);
+});
