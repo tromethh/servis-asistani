@@ -1448,12 +1448,12 @@ function showNoResult(bubble){
 function sanitizeGeneralResearchAnswer(answer,sourceText){
  let safe=String(answer||'');
  const source=String(sourceText||'');
- const sourceDigits=source.replace(/\\D/g,'');
- const phonePattern=/(?<!\\d)(?:\\+?90[\\s().-]*)?0?[\\s().-]*(?:444[\\s().-]*\\d{3}[\\s().-]*\\d{3}|(?:850|2\\d{2}|3\\d{2}|4\\d{2}|5\\d{2})[\\s().-]*\\d{3}[\\s().-]*\\d{2}[\\s().-]*\\d{2})(?!\\d)/g;
- safe=safe.replace(phonePattern,match=>sourceDigits.includes(match.replace(/\\D/g,''))?match:'[Kaynaklarda doğrulanmış telefon numarası bulunmuyor.]');
- const pricePattern=/(?:₺\\s*)?\\b\\d{1,3}(?:[.,]\\d{3})*(?:[.,]\\d{1,2})?\\s*(?:TL|₺)\\b/gi;
- const sourceCompact=source.toLocaleLowerCase('tr-TR').replace(/\\s+/g,'');
- safe=safe.replace(pricePattern,match=>sourceCompact.includes(match.toLocaleLowerCase('tr-TR').replace(/\\s+/g,''))?match:'[Kaynaklarda doğrulanmış fiyat bulunmuyor.]');
+ const sourceDigits=source.replace(/\D/g,'');
+ const phonePattern=/(?<!\d)(?:\+?90[\s().-]*)?0?[\s().-]*(?:444[\s().-]*\d{3}[\s().-]*\d{3}|(?:850|2\d{2}|3\d{2}|4\d{2}|5\d{2})[\s().-]*\d{3}[\s().-]*\d{2}[\s().-]*\d{2})(?!\d)/g;
+ safe=safe.replace(phonePattern,match=>sourceDigits.includes(match.replace(/\D/g,''))?match:'[Kaynaklarda doğrulanmış telefon numarası bulunmuyor.]');
+ const pricePattern=/(?:₺\s*)?\b\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{1,2})?\s*(?:TL|₺)\b/gi;
+ const sourceCompact=source.toLocaleLowerCase('tr-TR').replace(/\s+/g,'');
+ safe=safe.replace(pricePattern,match=>sourceCompact.includes(match.toLocaleLowerCase('tr-TR').replace(/\s+/g,''))?match:'[Kaynaklarda doğrulanmış fiyat bulunmuyor.]');
  return safe;
 }
 async function runGeneralResearch(ctx){
