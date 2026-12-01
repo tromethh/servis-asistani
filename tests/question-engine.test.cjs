@@ -59,6 +59,17 @@ test("V12 hazne lookup returns 965272-01", () => {
   assert.equal(result.status, "found");
   assert.deepEqual(result.rows.map(r => r.code), ["965272-01"]);
 });
+test("explicit V8 model does not match V10 despite shared SV55 code", () => {
+  assert.equal(E.modelMatches(records[2], "V8", true), false);
+  assert.equal(E.modelMatches(records[1], "V10", true), false);
+});
+test("separate SV22 records resolve to the same V15 product identity", () => {
+  const a = { id:"v15a", category:"Parça Kodları", group:"V15 (SV22)", title:"V15 (SV22) Yedek Parça Listesi", content:"Hazne | 965443-01 | Toz haznesi" };
+  const b = { id:"v15b", category:"Parça Kodları", group:"Geneli", title:"Dyson SV22 Aksesuar ve Yedek Parça Listesi", content:"Hazne | 965443-01 | Toz haznesi" };
+  const result = E.resolvePartCodes([a,b], "SV22", "hazne", false);
+  assert.equal(result.status, "found");
+  assert.deepEqual(result.rows.map(r => r.code), ["965443-01"]);
+});
 test("SV55 hazne lookup asks which product variant", () => {
   const result = E.resolvePartCodes(records, "SV55", "hazne", false);
   assert.equal(result.status, "clarify");
