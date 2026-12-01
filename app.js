@@ -1625,7 +1625,8 @@ function parsePartCodeRows(record){
  const cells=String(record?.content||'').split('|').map(x=>x.trim().replace(/^[-*•]\s*/, '')).filter(Boolean);
  const ignored=/^(model|parça adı|parça kodu|uyumlu cihazlar|açıklama|tablo başlığı)$/i;
  for(let i=0;i<cells.length-1;i++){
-  const name=cells[i].replace(/^\d+\.\s*parça adı\s*:\s*/i,'').replace(/^parça adı\s*:\s*/i,'').trim();
+  // İlk sütunda dosya başlığı/ön açıklama bulunabiliyor; son satır parça adıdır.
+  const name=cells[i].split(/\r?\n/).pop().replace(/^\d+\.\s*parça adı\s*:\s*/i,'').replace(/^parça adı\s*:\s*/i,'').trim();
   if(!name||ignored.test(name)||/^v\d+\b|^sv\d+\b/i.test(name))continue;
   const codeMatch=cells[i+1].match(/\b\d{5,}-\d{2,}\b/);
   if(!codeMatch)continue;
