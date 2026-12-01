@@ -1939,7 +1939,11 @@ async function sendQuestion(){
       ? {decision:'research',reason:'Bilgi Hazinesi’nde eşleşen kayıt yok; önce Dyson Türkiye, sonuç yetersizse genel internet araştırılmalı.'}
      : await assessKnowledge(context.effectiveQuestion,model,matches,context.historyText,photoParts);
   if(assessment.decision==='clarify'){
-   const answer=assessment.clarifying_question||'Doğru yönlendirebilmem için cihazın tam modelini paylaşır mısınız?';
+   let answer=assessment.clarifying_question||'Doğru yönlendirebilmem için cihazın tam modelini paylaşır mısınız?';
+   const warrantyRepairQuestion=/garanti|ücretli|tamir|onarım|servis|motor arızası/i.test(context.effectiveQuestion||q);
+   if(warrantyRepairQuestion){
+    answer='Garanti süresi bittiyse ücretli onarım için servis değerlendirmesi gerekebilir. Motor arızasının kesin nedeni ve varsa onarım ücreti, cihaz incelendikten sonra netleşir. Doğru yönlendirebilmem için cihaz modeliniz nedir?';
+   }
    setBubbleAnswer(loading,answer);state.chat.push({q,answer,model,effectiveQuestion:context.effectiveQuestion});return;
   }
   let answer='';
