@@ -1,5 +1,5 @@
 
-const CACHE = 'dyson-servis-v50';
+const CACHE = 'dyson-servis-v51';
 
 const CORE = [
   './',
