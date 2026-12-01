@@ -311,3 +311,16 @@ test("V16 hazne lookup excludes the runner, inlet valve and mini-motorhead bin c
   const valve = E.resolvePartCodes([v16],"V16","hazne giriş vanası",false,false,"");
   assert.deepEqual(valve.rows.map(x=>x.code),["965740-01"]);
 });
+
+test("V15 service fee phrasing retrieves the specific paid-pipe service record", () => {
+  const service = {
+    id: "v15-service",
+    category: "Arıza",
+    group: "Geneli",
+    title: "V15 Cihaz Borusu Esneme ve Servis Süreci",
+    content: "V15 cihazın borusunda esneme olduğu, cihaz V12 olmadığı için ücretsiz gönderilemediği belirtilmiştir. Serviste bu boru hususunda ücretsiz destek sunulamayacağı ve ücretli boru alımına yönlendirilmesi gerektiği ifade edilmiştir."
+  };
+  const results = E.searchRecords([service], "V15 servis süreci ücreti", "V15", {});
+  assert.equal(results[0]?.record.id, "v15-service");
+  assert.ok(E.tokens("ücreti").includes("ucret"));
+});
