@@ -76,6 +76,13 @@ test("SV55 hazne lookup asks which product variant", () => {
   assert.match(result.question, /V8 Cyclone/);
   assert.match(result.question, /V10 Konical/);
 });
+test("part-code intent is distinct from normal maintenance questions", () => {
+  assert.equal(E.isPartCodeIntent("V12 filtre kodu"), true);
+  assert.equal(E.isPartCodeIntent("SV55 parça kodları"), true);
+  assert.equal(E.isPartCodeIntent("V12 filtresi nasıl temizlenir"), false);
+  assert.equal(E.isPartCodeIntent("Mavi ve mor filtre arasındaki fark nedir"), false);
+  assert.equal(E.isPartCodeIntent("V12 hazne stok var mı"), false);
+});
 test("generic mavi/mor comparison does not inherit an earlier V12 model", () => {
   assert.equal(E.resolveConversationModel("Mavi ve mor filtre arasındaki fark nedir", [
     { q: "V12 filtresi nasıl temizlenir?", model: "V12" }
