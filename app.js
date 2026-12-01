@@ -1908,7 +1908,11 @@ async function sendQuestion(){
   const multiPartCodeList=partCodeQuestion?resolveMultiPartCodeList(q,matches):'';
   const contextualFilterCodeList=resolveContextualFilterCodeList(q);
   const directPartMatch=partCodeQuestion&&!!details.code;
-  const assessment=stockQuestion||partCodeQuestion&&!details.code&&!multiPartCodeList
+  // V12 filtre bakım talimatı parça-kodu kaydından cevaplanamaz; resmî bakım rehberi zorunlu.
+  const v12FilterCareQuestion=/(v12|sv20|sv30|sv46)/i.test([q,context.effectiveQuestion,model||''].join(' '))&&/(filtre|filter)/i.test([q,context.effectiveQuestion].join(' '))&&/(temiz|yika|bakim|wash)/i.test([q,context.effectiveQuestion].join(' '));
+  const assessment=v12FilterCareQuestion
+   ? {decision:'research',reason:'V12 filtre bakımı için parça kodu kaydı yeterli değildir; Dyson Türkiye model bakım rehberi zorunludur.'}
+   : stockQuestion||partCodeQuestion&&!details.code&&!multiPartCodeList
    ? {decision:'research',reason:'Parça kodu veya anlık stok bilgisi dış kaynaklardan doğrulanmalı.'}
    : directPartMatch
     ? {decision:'answer',reason:'Bilgi Hazinesi içinde aynı parçaya ait parça kodu bulundu.'}
