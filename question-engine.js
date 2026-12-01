@@ -9,18 +9,26 @@ function tok(v){return norm(v).split(" ").map(t=>STEM[t]||t).filter(t=>t.length>
 function models(v){const s=String(v||"").toLocaleUpperCase("tr-TR"),out=[],re=/(?:^|[^A-Z0-9])(SV\s?\d{2,3}|V\s?\d{1,2}[A-Z]?|GEN\s?5|(?:WP|HP|PH|BP|TP|AM|DP|HD|HS|AB|ER|RB)\s?\d{2,3}[A-Z]?)(?=$|[^A-Z0-9])/g;let m;while((m=re.exec(s))!==null){const x=m[1].replace(/\s+/g,"");if(!out.includes(x))out.push(x);} (s.match(/(?:SV\d{2,3}|V\d{1,2}[A-Z]?|GEN5)(?=[A-ZÇĞİÖŞÜ])/g)||[]).forEach(x=>{if(!out.includes(x))out.push(x);});return out;}
 function aliases(m){const k=String(m||"").toUpperCase().replace(/\s+/g,"");return [...new Set((ALIASES[k]||[k]).concat([k]).map(norm).filter(Boolean))];}
 function extractEmbeddedJson(text){
- const source=String(text||""),start=source.indexOf("{"),end=source.lastIndexOf("}");
- if(start<0||end<=start)return null;
- const block=source.slice(start,end+1);
- try{return JSON.parse(block);}catch{}
- const field=name=>{const match=block.match(new RegExp('"'+name+'"\\\\s*:\\\\s*"([^"]*)"'));return match?match[1]:"";};
+ const source=String(text||""),start=source.indexOf("{");
+ if(start<0)return null;
+ const lastBrace=source.lastIndexOf("}"),truncated=lastBrace<start;
+ const block=source.slice(start,truncated?source.length:lastBrace+1);
+ const field=name=>{
+  const match=block.match(new RegExp('"'+name+'"\\s*:\\s*"([^"]*)"'));
+  return match?match[1]:"";
+ };
  const key=block.indexOf('"content"');
  if(key<0)return null;
- const colon=block.indexOf(":",key),valueStart=block.indexOf('"',colon+1),close=block.lastIndexOf('"',block.length-2);
- if(valueStart<0||close<=valueStart)return null;
- let body=block.slice(valueStart+1,close);
- body=body.replace(/\\\\n/g,"\n").replace(/\\"/g,'"').replace(/\\\\\\\\/g,"\\\\");
- return {title:field("title"),category:field("category"),group:field("group"),content:body};
+ const colon=block.indexOf(":",key),valueStart=block.indexOf('"',colon+1);
+ if(valueStart<0)return null;
+ let body="";
+ if(truncated)body=block.slice(valueStart+1);
+ else{
+  const close=block.lastIndexOf('"',block.length-2);
+  body=close>valueStart?block.slice(valueStart+1,close):block.slice(valueStart+1);
+ }
+ body=body.replace(/\\n/g,"\n").replace(/\\"/g,'"').replace(/\\\\/g,"\\");
+ return {title:field("title"),category:field("category"),group:field("group"),content:body,_truncated:truncated};
 }
 function unwrap(r){
  const o=Object.assign({},r||{}),raw=String(o.content||"");
