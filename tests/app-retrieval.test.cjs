@@ -166,3 +166,27 @@ test("blue and purple filter comparison is grounded in the matching Dyson part r
   assert.match(answer,/V8 Cyclone/);
   assert.doesNotMatch(answer,/unrelated-color/);
 });
+
+test("V15 service fee question answers from the matching FS record without inventing a price", () => {
+  const resolve = appFunction(
+    "function resolveKnownServiceFeeAnswer",
+    "function resolvePartDetails",
+    ["window"],
+    [{ DysonQuestionEngine: E }]
+  );
+  const v15 = {
+    id: "v15-service",
+    category: "Arıza",
+    group: "Geneli",
+    title: "V15 Cihaz Borusu Esneme ve Servis Süreci",
+    content: "V15 cihazın borusunda esneme olduğu, cihaz V12 olmadığı için ücretsiz gönderilemediği belirtilmiştir. Serviste bu boru hususunda ücretsiz destek sunulamayacağı ve ücretli boru alımına yönlendirilmesi gerektiği ifade edilmiştir."
+  };
+  const result = resolve("V15 servis süreci ücreti", "V15", [v15]);
+  assert.equal(result.record.id, "v15-service");
+  assert.match(result.answer, /ücretli boru alımına yönlendirme/);
+  assert.match(result.answer, /net ücret tutarı bulunmuyor/);
+  assert.match(result.answer, /genel V15 servis tarifesi değildir/);
+  assert.equal(resolve("V15 servis süreci ücreti", "V15", [{
+    ...v15, id: "v12-service", title: "V12 Cihaz Borusu Esneme ve Servis Süreci"
+  }]), null);
+});
