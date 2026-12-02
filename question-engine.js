@@ -92,8 +92,8 @@ function modelMatch(r,m,strict){
  if(!m)return true;
  const p=models(String(x.title||"")+" "+String(x.group||"")),c=models(x.content);
  const requested=String(m).toUpperCase().replace(/\s+/g,"");
- // A service code (SV20, SV47, SV55...) identifies a concrete variant.
- // Do not let a broad family alias turn an older V8 into the newer SV55.
+ // SV codes identify exact variants. A stray mention of another model in the body
+ // must not make a V8/SV10 record eligible for an SV55 question.
  if(/^SV\d/.test(requested)){
   if(p.includes(requested)||c.includes(requested))return true;
   if(p.length||c.length)return false;
@@ -107,9 +107,13 @@ function modelMatch(r,m,strict){
  });
  const primaryConsumers=p.filter(z=>/^(V\d|GEN5)/.test(z));
  if(/^(V\d|GEN5)/.test(requested)&&primaryConsumers.length&&!primaryConsumers.includes(requested))return false;
- if(hit(p)||hit(c))return true;
+ // Prefer the explicit identity in title/group. Only fall back to body model labels
+ // when the record has no conflicting product identity of its own.
+ if(hit(p))return true;
+ if(p.length)return false;
+ if(hit(c))return true;
  if(strict)return false;
- return p.length+c.length===0;
+ return c.length===0;
 }
 function history(r){const x=unwrap(r),s=norm(x.category)+" "+norm(x.group),id=String(x.id||"");if(/soru.?cevap.?gecmisi|sorucevapgecmisi|cozum.?takibi|history/.test(s))return true;return /sorulan sorular/.test(norm(x.category))&&/^(?:nova_q_|qa_)/i.test(id);}
 function negativeHistory(r){if(!history(r))return false;const x=unwrap(r),s=norm(x.content)+" "+norm(x.title);return /fs destegi|sonuc yok|yeterli kayit bulunamadi|dogrulayacak yeterli/.test(s);}
@@ -224,7 +228,6 @@ function resolveParts(records,model,type,all,allowConflicts,variantHint){
  const c=(records||[]).map(unwrap).filter(r=>!history(r)&&partRecord(r)&&modelMatch(r,model,true)&&(!variantHint||norm(String(r.title||"")+" "+String(r.group||"")).includes(norm(variantHint)))).map(r=>({r,rows:rowsFor(parseRows(r),all?"":type)})).filter(x=>x.rows.length);
  if(!c.length)return {status:"missing",rows:[],question:"",conflicts:[]};
  const variants=new Set(c.map(x=>variant(x.r)));
- if(variants.size>1)return {status:"clarify",rows:[],question:"Bu model koduyla birden fazla ürün varyantı için farklı kayıtlar var ("+[...new Set(c.map(x=>x.r.title||x.r.group))].join(" / ")+"). Cihazınızın ürün adı hangisi?",conflicts:[]};
  const rowIdentity=r=>{
   const name=norm(r.name),desc=norm(r.description);
   if(/filtre|filter/.test(name)){
@@ -256,6 +259,9 @@ function resolveParts(records,model,type,all,allowConflicts,variantHint){
    const codes=[...new Set([...entry.records.values()].flatMap(set=>[...set]))];
    conflicts.push({name:entry.name,key,codes});
   }
+ }
+ if(variants.size>1&&(all||conflicts.length)&&!allowConflicts){
+  return {status:"clarify",rows:[],question:"Bu model koduyla birden fazla ürün varyantı için farklı parça kayıtları var ("+[...new Set(c.map(x=>x.r.title||x.r.group))].join(" / ")+"). Cihazınızın ürün adı hangisi?",conflicts};
  }
  if(conflicts.length&&!allowConflicts){
   const first=conflicts[0];
