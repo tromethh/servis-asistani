@@ -295,5 +295,5 @@ test("LLM-selected evidence IDs restrict the final answer context to the chosen 
     []
   );
   const matches = [{id:"a",title:"A"},{id:"b",title:"B"},{id:"c",title:"C"}];
-  assert.deepEqual(select(matches,["c","a"]),[matches[0],matches[2]].sort((x,y)=>["c","a"].indexOf(x.id)-["c","a"].indexOf(y.id)));
+  assert.deepEqual(select(matches,["c","a"]),[matches[0],matches[2]]);
 });
