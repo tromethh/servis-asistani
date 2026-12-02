@@ -157,8 +157,8 @@ test("blue and purple filter comparison is grounded in the matching Dyson part r
   const compare = appFunction(
     "function resolveFilterComparison",
     "function resolvePartVariantHint",
-    ["window","state"],
-    [{ DysonQuestionEngine:E }, { records }]
+    ["window","state","extractDysonModel"],
+    [{ DysonQuestionEngine:E }, { records }, () => ""]
   );
   const answer = compare([]);
   assert.match(answer,/975286-01/);
@@ -167,30 +167,47 @@ test("blue and purple filter comparison is grounded in the matching Dyson part r
   assert.doesNotMatch(answer,/unrelated-color/);
 });
 
-test("V15 service fee question answers from the matching FS record without inventing a price", () => {
-  const resolve = appFunction(
-    "function resolveKnownServiceFeeAnswer",
-    "function resolvePartDetails",
-    ["window"],
-    [{ DysonQuestionEngine: E }]
+test("generic V15 service fee assessment distinguishes paid/free guidance from an exact price", async () => {
+  let prompt = "";
+  const assess = appFunction(
+    "async function assessKnowledge",
+    "function detectPartType",
+    ["callAI","parseJSON","recordContext","window"],
+    [
+      async parts => { prompt = parts[0].text; return JSON.stringify({decision:"answer",reason:"FS kaydı ücretli yönlendirmeyi açıkça belirtiyor."}); },
+      JSON.parse,
+      () => "[KAYNAK] V15 Cihaz Borusu Esneme ve Servis Süreci: ücretsiz destek sunulamayacağı ve ücretli boru alımına yönlendirilmesi gerektiği belirtilmiş. Net tutar yok.",
+      { DysonQuestionEngine:E }
+    ]
   );
-  const v15 = {
-    id: "v15-service",
-    category: "Arıza",
-    group: "Geneli",
-    title: "V15 Cihaz Borusu Esneme ve Servis Süreci",
-    content: "V15 cihazın borusunda esneme olduğu, cihaz V12 olmadığı için ücretsiz gönderilemediği belirtilmiştir. Serviste bu boru hususunda ücretsiz destek sunulamayacağı ve ücretli boru alımına yönlendirilmesi gerektiği ifade edilmiştir."
-  };
-  const result = resolve("V15 servis süreci ücreti", "V15", [v15]);
-  assert.equal(result.record.id, "v15-service");
-  assert.match(result.answer, /ücretli boru alımına yönlendirme/);
-  assert.match(result.answer, /net ücret tutarı bulunmuyor/);
-  assert.match(result.answer, /genel V15 servis tarifesi değildir/);
-  assert.equal(resolve("V15 servis süreci ücreti", "V15", [{
-    ...v15, id: "v12-service", title: "V12 Cihaz Borusu Esneme ve Servis Süreci"
-  }]), null);
+  const result = await assess("V15 servis süreci ücreti","V15",[{id:"v15-service",title:"V15 Cihaz Borusu Esneme ve Servis Süreci",content:"Ücretli boru alımına yönlendirilmelidir."}],"",[]);
+  assert.equal(result.decision,"answer");
+  assert.match(prompt,/ücretin uygulanıp uygulanmadığını/);
+  assert.match(prompt,/Kesin tutar soruluyorsa/);
 });
 
+test("natural-language queries are interpreted; only exact part-number lookups skip AI", () => {
+  assert.match(appSource,/const quickLookup=!photo&&\/\\b\\d\{5,\}-\\d\{2,\}\\b\/\.test\(q\)/);
+  assert.doesNotMatch(appSource,/isMyDysonConnectIntent\(q\).*quickLookup/);
+  assert.doesNotMatch(appSource,/isRobotMappingIntent\(q\).*quickLookup/);
+});
+
+test("filter comparison asks for a model when the knowledge base contains multiple variants", () => {
+  const records = [
+    {id:"v8",category:"Parça Kodları",group:"V8 Cyclone (SV55)",title:"V8 Cyclone (SV55) Filtre Parça Listesi",content:"Ön Filtre (Mor) | 975286-01 | SV55\nÖn Filtre (Mavi) | 975286-02 | SV55"},
+    {id:"v12",category:"Parça Kodları",group:"V12 (SV20)",title:"V12 (SV20) Filtre Parça Listesi",content:"Ön Filtre (Mor) | 971500-01 | SV20\nÖn Filtre (Mavi) | 971501-01 | SV20"}
+  ];
+  const compare = appFunction(
+    "function resolveFilterComparison",
+    "function resolvePartVariantHint",
+    ["window","state","extractDysonModel"],
+    [{DysonQuestionEngine:E},{records},()=>""]
+  );
+  const answer = compare([], "Mavi ve mor filtre arasındaki fark nedir");
+  assert.match(answer,/model kodunu/);
+  assert.match(answer,/V8 Cyclone/);
+  assert.match(answer,/V12/);
+});
 test("general research strips phone numbers and prices absent from its sources", () => {
   const sanitize = appFunction(
     "function sanitizeGeneralResearchAnswer",
