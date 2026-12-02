@@ -1,7 +1,7 @@
 (function(root,factory){const api=factory();if(typeof module!=="undefined"&&module.exports)module.exports=api;if(root)root.DysonQuestionEngine=api;})(typeof globalThis!=="undefined"?globalThis:this,function(){
 "use strict";
 const ALIASES={SV20:["SV20","V12"],V12:["V12","SV20","SV26","SV30","SV34","SV35","SV46"],SV22:["SV22","V15"],V15:["V15","SV22"],SV47:["SV47","V15S"],V15S:["V15S","SV47"],SV53:["SV53","V16"],V16:["V16","SV53"],SV55:["SV55","V8","V8 CYCLONE"],V8:["V8","SV55","V8 CYCLONE"],SV58:["SV58","V10"],V10:["V10","SV58"],SV23:["SV23","GEN5","GEN 5"],GEN5:["GEN5","GEN 5","SV23"],SV51:["SV51","V11 ADVANCED"],V11:["V11","SV51","SV14","SV15","SV17","SV28"]};
-const STOP=new Set(["ve","ile","bir","bu","şu","o","ne","nasıl","nasil","nedir","mi","mı","mu","mü","için","icin","bana","benim","dyson","cihaz","cihazım","cihazim","model","fark","farkı","farki","hakkında","hakkinda","lütfen","lutfen","acaba","var"]);
+const STOP=new Set(["ve","ile","bir","bu","şu","o","ne","nasıl","nasil","nedir","mi","mı","mu","mü","için","icin","bana","benim","dyson","cihaz","cihazım","cihazim","model","fark","farkı","farki","hakkında","hakkinda","lütfen","lutfen","acaba","var","yap","yapmalıyım","yapmaliyim","yapmalıyım","yapacağım","yapacagim","yapabilirim","edebilirim","olur","olmalı","olmali","istiyorum","isterim","gerekiyor","gerekir"]);
 const SYN={
  filtre:["filter","hepa","ön filtre","arka filtre","pre filter","filter cleaning","filter wash","temizlik","wash","clean"],
  hazne:["toz haznesi","şeffaf hazne","dust bin","dustbin"],
@@ -353,11 +353,11 @@ function search(records,q,model,opts){
    if(titleTokens.has(t)){score+=10*idf;hit=true;}
    else if(groupTokens.has(t)){score+=6*idf;hit=true;}
    else if(questionTokens.has(t)){score+=4*idf;hit=true;}
-   else if(contentTokens.has(t)){score+=2.2*idf;hit=true;}
+   else if(contentTokens.has(t)){score+=4.2*idf;hit=true;}
    if(hit){matched++;if(original.includes(t))originalMatched++;}
   });
-  if(original.length)score+=originalMatched/original.length*12;
-  if(original.length>1&&originalMatched===original.length)score+=8;
+  if(original.length)score+=originalMatched*12;
+  if(original.length>1&&originalMatched===original.length)score+=24;
   for(let i=0;i<original.length-1;i++){
    const phrase=" "+original[i]+" "+original[i+1]+" ";
    if((" "+tok(r.title).join(" ")+" ").includes(phrase))score+=9;
@@ -379,7 +379,7 @@ function search(records,q,model,opts){
   const queryPhrase=" "+query+" ";
   if(query&&titlePhrase.includes(queryPhrase))score+=24;
   if(query&&groupPhrase.includes(queryPhrase))score+=14;
-  if(model){const identityModels=models(String(r.title||"")+" "+String(r.group||""));score+=modelMatch(r,model,true)?(identityModels.length?34:16):-18;}
+  if(model){const identityModels=models(String(r.title||"")+" "+String(r.group||""));score+=modelMatch(r,model,true)?(identityModels.length?24:18):-18;}
   if(opts.partOnly)score+=partRecord(r)?8:-100;
   if(hist)score-=35;
   if(isMaintenanceIntent(q)&&!isPartCodeIntent(q)){
