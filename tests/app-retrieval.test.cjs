@@ -97,9 +97,9 @@ test("V12 filter-care evidence reaches AI assessment instead of forced web resea
     "function detectPartType",
     ["callAI","parseJSON","recordContext","window"],
     [
-      async () => { called=true; return JSON.stringify({decision:"answer",reason:"V12 bakım kaydı yeterli."}); },
+      async () => { called=true; return JSON.stringify({decision:"answer",reason:"V12 bakım kaydı yeterli.",selected_record_ids:["v12-care"]}); },
       JSON.parse,
-      () => "V12 filtre bakım kaydı",
+      () => "[KAYNAK 1] V12 Filtre Bakım Rehberi | Kayıt ID: v12-care\nFiltre ayda bir duru soğuk suyla yıkanmalıdır. 24 saat kurutulmalıdır.",
       { DysonQuestionEngine:E }
     ]
   );
@@ -176,7 +176,7 @@ test("generic V15 service fee assessment distinguishes paid/free guidance from a
     [
       async parts => { prompt = parts[0].text; return JSON.stringify({decision:"answer",reason:"FS kaydı ücretli yönlendirmeyi açıkça belirtiyor.",selected_record_ids:["v15-service","not-in-evidence"]}); },
       JSON.parse,
-      () => "[KAYNAK 1] V15 Cihaz Borusu Esneme ve Servis Süreci | Kayıt ID: v15-service\\nÜcretsiz destek sunulamayacağı ve ücretli boru alımına yönlendirilmesi gerektiği belirtilmiş. Net tutar yok.",
+      () => "[KAYNAK 1] V15 Cihaz Borusu Esneme ve Servis Süreci | Kayıt ID: v15-service\nÜcretsiz destek sunulamayacağı ve ücretli boru alımına yönlendirilmesi gerektiği belirtilmiş. Net tutar yok.",
       { DysonQuestionEngine:E }
     ]
   );
