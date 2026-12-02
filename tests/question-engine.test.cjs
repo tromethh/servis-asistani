@@ -462,3 +462,23 @@ test("V8 Cyclone hint resolves its hazne codes while broad V8 asks for the varia
   assert.equal(cyclone.status,"found");
   assert.deepEqual([...new Set(cyclone.rows.map(row=>row.code))].sort(),["975440-01","975440-03"]);
 });
+
+
+test("V12 boru esneme and sallanma complaint resolves the warranty FS record deterministically", () => {
+  const fs = {
+    id:"fs-v12-pipe-warranty",category:"Garanti Süreci",group:"Geneli",
+    title:"Ürün Garanti ve Destek Kapsamı Kuralları",
+    content:"V12 cihazların borusunda yaşanan pim kırılması ve kullanıma engel sallanma, esneme durumu için GARANTİ KAPSAMINDA order girebiliriz. 13.08.2026 ÜRÜN MODELİ: V12."
+  };
+  const v15 = {
+    id:"v15-pipe-paid",category:"Arıza",group:"Geneli",
+    title:"V15 Cihaz Borusu Esneme ve Servis Süreci",
+    content:"V15 cihazın borusunda esneme vardır. Ücretli boru alımına yönlendirilmelidir."
+  };
+  const result = E.resolvePipeSwayWarranty([v15,fs],"V12 boruda esneme sallanma var","V12");
+  assert.equal(result.id,"fs-v12-pipe-warranty");
+  assert.equal(E.resolvePipeSwayWarranty([v15,fs],"V12 boruda sallanıyor","V12").id,"fs-v12-pipe-warranty");
+  assert.equal(E.resolvePipeSwayWarranty([v15,fs],"SV20 borusu esniyor","SV20").id,"fs-v12-pipe-warranty");
+  assert.equal(E.resolvePipeSwayWarranty([v15,fs],"V15 boruda esneme sallanma var","V15"),null);
+  assert.equal(E.resolvePipeSwayWarranty([v15,fs],"V12 boruda esneme sallanma var",""),null);
+});
