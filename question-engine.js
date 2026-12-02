@@ -41,7 +41,7 @@ function stemToken(token){
  return t;
 }
 function tok(v){return [...new Set(norm(v).split(" ").map(t=>stemToken(t)).filter(t=>t.length>1&&!STOP.has(t)))];}
-function models(v){const s=String(v||"").toLocaleUpperCase("tr-TR"),out=[],re=/(?:^|[^A-Z0-9])(SV\s?\d{2,3}|V\s?\d{1,2}[A-Z]?|GEN\s?5|(?:WP|HP|PH|BP|TP|AM|DP|HD|HS|AB|ER|RB)\s?\d{2,3}[A-Z]?)(?=$|[^A-Z0-9])/g;let m;while((m=re.exec(s))!==null){const x=m[1].replace(/\s+/g,"");if(!out.includes(x))out.push(x);} (s.match(/(?:SV\d{2,3}|V\d{1,2}[A-Z]?|GEN5)(?=[A-ZÇĞİÖŞÜ])/g)||[]).forEach(x=>{if(!out.includes(x))out.push(x);});return out;}
+function models(v){const s=String(v||"").toLocaleUpperCase("tr-TR"),out=[],re=/(?:^|[^A-Z0-9])(SV\s?\d{2,3}|V\s?\d{1,2}[A-Z]?|GEN\s?5|(?:WP|HP|PH|BP|TP|AM|DP|HD|HS|HH|CY|AB|ER|RB)\s?\d{2,3}[A-Z]?)(?=$|[^A-Z0-9])/g;let m;while((m=re.exec(s))!==null){const x=m[1].replace(/\s+/g,"");if(!out.includes(x))out.push(x);} (s.match(/(?:SV\d{2,3}|V\d{1,2}[A-Z]?|GEN5)(?=[A-ZÇĞİÖŞÜ])/g)||[]).forEach(x=>{if(!out.includes(x))out.push(x);});return out;}
 function aliases(m){const k=String(m||"").toUpperCase().replace(/\s+/g,"");return [...new Set((ALIASES[k]||[k]).concat([k]).map(norm).filter(Boolean))];}
 function extractEmbeddedJson(text){
  const source=String(text||""),start=source.indexOf("{");
