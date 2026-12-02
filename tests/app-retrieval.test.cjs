@@ -229,7 +229,7 @@ test("general research strips phone numbers and prices absent from its sources",
 test("FS OCR escaped newlines are normalized before indexing and storage", () => {
   const normalize = appFunction(
     "function normalizeStoredText",
-    "function normalize",
+    "function normalize(",
     [],
     []
   );
