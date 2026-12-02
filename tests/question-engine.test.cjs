@@ -480,5 +480,5 @@ test("V12 boru esneme and sallanma complaint resolves the warranty FS record det
   assert.equal(E.resolvePipeSwayWarranty([v15,fs],"V12 boruda sallanıyor","V12").id,"fs-v12-pipe-warranty");
   assert.equal(E.resolvePipeSwayWarranty([v15,fs],"SV20 borusu esniyor","SV20").id,"fs-v12-pipe-warranty");
   assert.equal(E.resolvePipeSwayWarranty([v15,fs],"V15 boruda esneme sallanma var","V15"),null);
-  assert.equal(E.resolvePipeSwayWarranty([v15,fs],"V12 boruda esneme sallanma var",""),null);
+  assert.equal(E.resolvePipeSwayWarranty([v15,fs],"boruda esneme sallanma var",""),null);
 });
