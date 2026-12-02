@@ -1554,35 +1554,44 @@ if(E?.isMaintenanceIntent(question)&&!E.hasProceduralEvidence(matches,question))
 if((E?.isMyDysonConnectIntent(question)||E?.isRobotMappingIntent(question))&&!E.hasSetupEvidence(matches,question)){
  return {decision:'research',reason:'Bilgi bankasında bu kurulum sorusu için doğrulanmış bağlantı/haritalama adımları bulunamadı.'};
 }
-const prompt=`Görevin: Kullanıcının gerçek müşteri şikâyetini ve kastettiği parçayı, gerekirse fotoğrafı ve önceki konuşmayı da dikkate alarak anla. Sadece aşağıdaki bilgi bankası kayıtlarıyla güvenilir biçimde cevaplayıp cevaplayamayacağını değerlendir.
-JSON dışında hiçbir şey yazma. Şema:
-{"decision":"answer|research|clarify","reason":"kısa gerekçe","clarifying_question":"gerekiyorsa tek soru"}
-Karar kuralları:
-- Kayıtlar sorunun esasını açıkça destekliyorsa answer.
-- Model-özel fiyat veya parça ücreti soruluyor ve mevcut soruda model açıkça belirtilmemişse clarify; eski konuşmadan model devralma.
-- Kullanıcı ücretin uygulanıp uygulanmadığını veya nasıl ilerleyeceğini soruyorsa, aynı model/işlem için kayıtta açıkça yazan ücretsiz/ücretli yönlendirmeyi answer olarak ver. Kesin tutar soruluyorsa ve kayıtta tutar yoksa research.
-- Taksit, değişen parçaya garanti süresi veya özel servis prosedürü ancak aynı koşula ait açık kayıt varsa aktarılır; benzer başlık yeterli değildir.
-- Modeli yalnızca cevap model, parça uyumluluğu, parça kodu, stok veya modele özel işlem açısından gerçekten değişiyorsa sor. Genel teknik kavram, renk/fonksiyon farkı ve genel kullanım açıklaması gibi sorularda model sorma; güvenilir ortak bilgiyi ver, modele göre değişen kısmı açıkça sınırla.
-- Kullanıcı genel bir soru soruyorsa, yalnızca cevabı özelleştirmek için model veya filtre konumu isteme. Önce sorunun cevaplanabilen kısmını yanıtla.
-- Model gibi zorunlu bir bilgi eksikse clarify; ancak bu bilgi gerçekten zorunlu olmalıdır.
-- Kayıt yoksa, alakasızsa veya sorunun önemli kısmını doğrulamıyorsa research.
-- Sadece benzer kelime bulunması yeterli değildir.
-- Aynı kayıt birden fazla model için farklı koşullar içeriyorsa yalnızca aktif modelle aynı satır/bölümü kullan; model belirtilmemişse ve sonuç değişiyorsa tek model netleştirme sorusu sor.
-- Müşteri günlük bir ifadeyle parça tarif ediyorsa anlamını teknik karşılığa eşleştir.
-- Fotoğraftaki parçayı tanımla; görüntüden okunmayan model veya kodu uydurma.
-- Bir kaydın başlığı değil, içeriği soruyu gerçekten cevaplamalı.
-AKTİF MODEL: ${model||'Belirtilmedi'}
-KULLANICI SORUSU: ${question}
-ÖNCEKİ KONUŞMA:
-${historyText||'Önceki mesaj yok.'}
-BİLGİ BANKASI KAYITLARI:
-${recordContext(matches,question,model)}`;
+const evidence=recordContext(matches,question,model);
+const prompt=[
+'Görevin: Kullanıcının gerçek müşteri şikâyetini ve kastettiği parçayı, gerekirse fotoğrafı ve önceki konuşmayı da dikkate alarak anla. Sadece aşağıdaki bilgi bankası kayıtlarıyla güvenilir biçimde cevaplayıp cevaplayamayacağını değerlendir.',
+'JSON dışında hiçbir şey yazma. Şema:',
+'{"decision":"answer|research|clarify","reason":"kısa gerekçe","clarifying_question":"gerekiyorsa tek soru","selected_record_ids":["cevabı doğrudan destekleyen kayıt ID’leri"]}',
+'Karar kuralları:',
+'- Kayıtlar sorunun esasını açıkça destekliyorsa answer.',
+'- answer seçersen yalnızca aşağıdaki [KAYNAK] bloklarında görünen Kayıt ID değerlerinden 1-5 tanesini selected_record_ids içine koy. ID uydurma, başlık veya kategori yazma.',
+'- Yalnızca sorunun tam modeline, parçaya ve işlemine doğrudan kanıt veren kayıtları seç. Genel kayıt, başka modelin kaydı veya yalnızca benzer kelime içeren kaydı seçme.',
+'- answer için hiçbir kayıt doğrudan destek sunmuyorsa research seç ve selected_record_ids boş bırak.',
+'- Model-özel fiyat veya parça ücreti soruluyor ve mevcut soruda model açıkça belirtilmemişse clarify; eski konuşmadan model devralma.',
+'- Kullanıcı ücretin uygulanıp uygulanmadığını veya nasıl ilerleyeceğini soruyorsa, aynı model/işlem için kayıtta açıkça yazan ücretsiz/ücretli yönlendirmeyi answer olarak ver. Kesin tutar soruluyorsa ve kayıtta tutar yoksa research.',
+'- Taksit, değişen parçaya garanti süresi veya özel servis prosedürü ancak aynı koşula ait açık kayıt varsa aktarılır; benzer başlık yeterli değildir.',
+'- Modeli yalnızca cevap model, parça uyumluluğu, parça kodu, stok veya modele özel işlem açısından gerçekten değişiyorsa sor. Genel teknik kavram, renk/fonksiyon farkı ve genel kullanım açıklaması gibi sorularda model sorma; güvenilir ortak bilgiyi ver, modele göre değişen kısmı açıkça sınırla.',
+'- Kullanıcı genel bir soru soruyorsa, yalnızca cevabı özelleştirmek için model veya filtre konumu isteme. Önce sorunun cevaplanabilen kısmını yanıtla.',
+'- Model gibi zorunlu bir bilgi eksikse clarify; ancak bu bilgi gerçekten zorunlu olmalıdır.',
+'- Kayıt yoksa, alakasızsa veya sorunun önemli kısmını doğrulamıyorsa research.',
+'- Sadece benzer kelime bulunması yeterli değildir.',
+'- Aynı kayıt birden fazla model için farklı koşullar içeriyorsa yalnızca aktif modelle aynı satır/bölümü kullan; model belirtilmemişse ve sonuç değişiyorsa tek model netleştirme sorusu sor.',
+'- Müşteri günlük bir ifadeyle parça tarif ediyorsa anlamını teknik karşılığa eşleştir.',
+'- Fotoğraftaki parçayı tanımla; görüntüden okunmayan model veya kodu uydurma.',
+'- Bir kaydın başlığı değil, içeriği soruyu gerçekten cevaplamalı.',
+'AKTİF MODEL: '+(model||'Belirtilmedi'),
+'KULLANICI SORUSU: '+question,
+'ÖNCEKİ KONUŞMA:',
+historyText||'Önceki mesaj yok.',
+'BİLGİ BANKASI KAYITLARI:',
+evidence
+].join('\n');
 let raw='';
 try{raw=await callAI([...photoParts,{text:prompt}],'Yalnızca istenen JSON nesnesini döndüren titiz bir bilgi bankası denetçisisin.');}
 catch{return {decision:'research',reason:'Bilgi bankası kararı üretilemedi; dış kaynak doğrulaması gerekli.'};}
 const parsed=parseJSON(raw);
 if(!parsed||!['answer','research','clarify'].includes(parsed.decision))return {decision:'research',reason:'Otomatik değerlendirme tamamlanamadı; doğrulama gerekli.'};
-return parsed;
+const allowedIds=new Set([...evidence.matchAll(/\[KAYNAK\s+\d+\][^\n]*\|\s*Kayıt ID:\s*([^\n]+)/g)].map(match=>match[1].trim()));
+const selectedRecordIds=[...new Set((Array.isArray(parsed.selected_record_ids)?parsed.selected_record_ids:[]).map(String).filter(id=>allowedIds.has(id)))].slice(0,5);
+if(parsed.decision==='answer'&&!selectedRecordIds.length)return {decision:'research',reason:'Model doğrudan destekleyen bir bilgi bankası kaydı seçemedi; doğrulama gerekli.'};
+return {...parsed,selectedRecordIds};
 }
 function detectPartType(text){
  const E=window.DysonQuestionEngine;
@@ -1722,6 +1731,11 @@ function resolvePartVariantHint(question){
  return '';
 }
 
+function selectAnswerRecords(matches,selectedRecordIds){
+ const ids=new Set((selectedRecordIds||[]).map(String));
+ const selected=(matches||[]).filter(record=>ids.has(String(record.id||"")));
+ return selected.length?selected.slice(0,5):(matches||[]).slice(0,10);
+}
 function resolvePartDetails(question,effectiveQuestion,matches){
  const E=window.DysonQuestionEngine;
  const q=String(question||''),context=String(effectiveQuestion||'');
@@ -2213,6 +2227,7 @@ async function sendQuestion(){
    let answer=assessment.clarifying_question||'Doğru yönlendirebilmem için cihazın tam modelini paylaşır mısınız?';
    setBubbleAnswer(loading,answer);state.chat.push({q,answer,model,effectiveQuestion:context.effectiveQuestion});return;
   }
+  const answerMatches=selectAnswerRecords(matches,assessment.selectedRecordIds);
   let answer='';
   if(assessment.decision==='research'){
    loading.querySelector('.bubble-content')?.remove();
@@ -2225,7 +2240,7 @@ async function sendQuestion(){
    state.chat.push({q,answer:researchAnswer,model,effectiveQuestion:context.effectiveQuestion,partType:details.type,partCode:details.code||''});
    if(!loading.querySelector('.research-complete')&&!loading.querySelector('.general-source-card')&&!loading.querySelector('.no-result-card'))showNoResult(loading);
   }else{
-   const evidenceContext=recordContext(matches,context.effectiveQuestion,model);
+   const evidenceContext=recordContext(answerMatches,context.effectiveQuestion,model);
    const prompt='MÜŞTERİ İHTİYACI: '+JSON.stringify(interpretation||{})+'\nKULLANICI SORUSU:\n'+context.effectiveQuestion+'\nAKTİF MODEL: '+(model||'Belirtilmedi')+'\nÖNCEKİ KONUŞMA (yalnızca açık takip bağlamı):\n'+(context.historyText||'Yok')+'\nBİLGİ HAZİNESİ KAYITLARI:\n'+evidenceContext+'\n\nKESİN KURALLAR: Yeni bağımsız soruda eski konuşmadan model çıkarma. Model belirtilmemişse model-özel fiyat veya parça ücreti yazma; modelini sor. Yalnızca ilgili model/işlem için kayıtta açıkça bulunan tutarı aktar; kayıtta yoksa fiyat verme ve güncel ücretin servis tarafından teyit edilmesi gerektiğini belirt. Bir yıllık parça garantisi, taksit, kargo ve servis prosedürünü yalnızca kayıt açıkça doğruluyorsa söyle. Bir kaynakta birden fazla model varsa yalnızca aktif modele ait satırları kullan; model belirtilmemişse farklı model kurallarını birleştirme, tek soru sor. İlgisiz kaydı kaynak gösterme.\nYANIT STİLİ: İlk cümlede doğrudan cevap ver. Gereksiz giriş yapma. Basit soruya kısa cevap ver. Yalnızca kayıtların açıkça desteklediği bilgiyi aktar.';
    answer=multiPartCodeList
      ? multiPartCodeList
@@ -2238,14 +2253,14 @@ async function sendQuestion(){
      : sanitizeGroundedAnswer(await callAI([...photoParts,{text:prompt}],aiRules),evidenceContext);
    setBubbleAnswer(loading,answer);loading.classList.add('knowledge-result');
    state.chat.push({q,answer,model,effectiveQuestion:context.effectiveQuestion,partType:details.type,partCode:contextualFilterCodeList||multiPartCodeList?'':details.code});
-   const answerSource=matches[0]||null;
+   const answerSource=answerMatches[0]||null;
    attachAnswerFeedback(loading,q,answer,answerSource);
    if(answerSource){
     const relatedBtn=document.createElement('button');relatedBtn.type='button';relatedBtn.className='related-record-link';relatedBtn.textContent='İlgili kaydı görüntüle · '+answerSource.title;relatedBtn.dataset.relatedRecord=answerSource.id;loading.append(relatedBtn);
    }
    if(partCodeQuestion&&details.code&&!contextualFilterCodeList&&!multiPartCodeList){
     runApprovedResearch({bubble:loading,question:q,effectiveQuestion:context.effectiveQuestion,model,matches,silent:true});
-   }else addSuggestedQuestions(loading,q,answer,model,matches);
+   }else addSuggestedQuestions(loading,q,answer,model,answerMatches);
   }
   const history=loadJSON('nova_chat',[]);
   history.push({q,answer:loading.textContent,model,effectiveQuestion:context.effectiveQuestion,partType:details.type,partCode:details.code,at:new Date().toISOString()});
