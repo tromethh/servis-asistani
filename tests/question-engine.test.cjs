@@ -324,3 +324,83 @@ test("V15 service fee phrasing retrieves the specific paid-pipe service record",
   assert.equal(results[0]?.record.id, "v15-service");
   assert.ok(E.tokens("ücreti").includes("ucret"));
 });
+
+
+test("Turkish case suffixes and verb forms normalize to the same technical terms", () => {
+  const tokens = E.tokens("Borusunda pim kırığı var, filtreyi yıkayıp kurutmalıyım");
+  assert.ok(tokens.includes("boru"));
+  assert.ok(tokens.includes("pim"));
+  assert.ok(tokens.includes("kirik"));
+  assert.ok(tokens.includes("filtre"));
+  assert.ok(tokens.includes("yika"));
+  assert.ok(tokens.includes("kurut"));
+});
+
+test("strict model matching accepts a model written inside an FS body", () => {
+  const fs = {
+    id:"fs-body-model",category:"Süreçler",group:"Geneli",title:"Ürün Garanti ve Destek Kapsamı Kuralları",
+    content:"V12 cihazların borusunda yaşanan pim kırılması için garanti kapsamında order girebiliriz."
+  };
+  assert.equal(E.modelMatches(fs,"V12",true),true);
+  assert.ok(E.searchRecords([fs],"V12 boruda pim kırığı","V12",{}).some(x=>x.record.id==="fs-body-model"));
+});
+
+test("SV20 resolves through its V12 family alias even when the title only says V12", () => {
+  const v12 = {
+    id:"v12-alias",category:"Parça Kodları",group:"Geneli",title:"V12 Parça Listesi",
+    content:"V12 (SV20/SV26/SV30) uyumlu cihazlar. Lazer başlık | 972522-02 | SV20."
+  };
+  assert.equal(E.modelMatches(v12,"SV20",true),true);
+  assert.ok(E.searchRecords([v12],"SV20 başlık kodu","SV20",{}).some(x=>x.record.id==="v12-alias"));
+});
+
+test("a specific boru-pim FS record outranks a generic V15 boru-esneme record", () => {
+  const fs = {
+    id:"fs-pipe-pin",category:"Garanti Süreci",group:"Geneli",title:"Ürün Garanti ve Destek Kapsamı Kuralları",
+    content:"V12 cihazların borusunda yaşanan pim kırılması ve kullanıma engel sallanma, esneme durumu için garanti kapsamında order girebiliriz. ÜRÜN MODELİ: V12."
+  };
+  const unrelated = {
+    id:"v15-pipe-flex",category:"Arıza",group:"Geneli",title:"V15 Cihaz Borusu Esneme ve Servis Süreci",
+    content:"V15 cihazın borusunda esneme olduğu, siklon bölgesi değiştirilmiş ancak boru kısmı sallanmaya devam etmektedir."
+  };
+  const results = E.searchRecords([unrelated,fs],"Boruda pim kırığı var ne yapmalıyım","",{});
+  assert.equal(results[0].record.id,"fs-pipe-pin");
+  assert.equal(results.some(x=>x.record.id==="v15-pipe-flex"),false);
+});
+
+test("escaped FS question-answer records are parsed for historical phrasing examples", () => {
+  const qa = {
+    id:"nova_q_escaped",category:"Sorulan Sorular",group:"Soru-Cevap",title:"SV47 motorbar başlık kodları",
+    content:"SORU:\\\\nSv47 motorbar başlık kodları nedir\\\\n\\\\nYANIT:\\\\nSV47 motorbar başlık kodu 974950-01'dir."
+  };
+  assert.equal(E.isHistoryRecord(qa),true);
+  const parsed = E.parseQuestionAnswer(qa);
+  assert.equal(parsed.question,"Sv47 motorbar başlık kodları nedir");
+  assert.match(parsed.answer,/974950-01/);
+});
+
+test("filter comparison scoring prefers records that contain both front-filter colors", () => {
+  const unrelated = {
+    id:"generic-blue",category:"Teknik Özellikler",group:"Geneli",title:"Clean Wash Hygiene Ürün Özellikleri",
+    content:"Mavi gövde ve mor temizlik haznesi. Filtre bakımı için su kullanın."
+  };
+  const parts = {
+    id:"v8-filter-parts",category:"Parça Kodları",group:"V8 Cyclone (SV55)",title:"V8 Cyclone (SV55) Parça Kodları",
+    content:"Ön Filtre (Mor) | 975286-01 | SV55\nÖn Filtre (Mavi) | 975286-02 | SV55"
+  };
+  const results = E.searchRecords([unrelated,parts],"Mavi ve mor filtre arasındaki fark nedir","",{});
+  assert.equal(results[0].record.id,"v8-filter-parts");
+});
+
+test("maintenance evidence must match the component named in the question", () => {
+  const wrongComponent = {
+    id:"v12-head-clean",category:"Bakım",group:"V12",title:"V12 Başlık Temizliği",
+    content:"Başlık içindeki rollerı çıkarın, temizleyin ve 24 saat kurutun."
+  };
+  assert.equal(E.hasProceduralEvidence([wrongComponent],"V12 filtresi nasıl temizlenir"),false);
+  const rightComponent = {
+    id:"v12-filter-clean",category:"Bakım",group:"V12",title:"V12 Filtre Bakım Rehberi",
+    content:"Filtreyi ayda bir duru soğuk suyla yıkayın. 24 saat oda sıcaklığında kurutun."
+  };
+  assert.equal(E.hasProceduralEvidence([rightComponent],"V12 filtresi nasıl temizlenir"),true);
+});
