@@ -469,8 +469,9 @@ function resolvePipeSwayWarranty(records,q,model){
  const queryTokens=new Set(tok(q));
  if(!requested||!aliases(requested).some(x=>["v12","sv20"].includes(norm(x))))return null;
  if(!queryTokens.has("boru")||!["esneme","sallan","gevsek","oynuyor","bosluk"].some(x=>queryTokens.has(x)))return null;
+ const canonicalModel=/^SV\\d/.test(requested)?"V12":requested;
  const candidates=(records||[]).map(unwrap).filter(r=>{
-  if(history(r)||negativeHistory(r)||!modelMatch(r,requested,true))return false;
+  if(history(r)||negativeHistory(r)||!modelMatch(r,canonicalModel,true))return false;
   const bodyText=String(r.title||"")+" "+String(r.group||"")+" "+String(r.content||"");
   const bodyTokens=new Set(tok(bodyText));
   const body=norm(bodyText);
