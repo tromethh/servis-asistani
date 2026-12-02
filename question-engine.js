@@ -466,13 +466,15 @@ function evidence(ranked,max){
 }
 function resolvePipeSwayWarranty(records,q,model){
  const requested=String(model||models(q)[0]||"").toUpperCase().replace(/\\s+/g,"");
- const query=norm(q);
+ const queryTokens=new Set(tok(q));
  if(!requested||!aliases(requested).some(x=>["v12","sv20"].includes(norm(x))))return null;
- if(!/\\bboru\\b/.test(query)||!/(esneme|sallan|gevsek|oynuyor|bosluk)/.test(query))return null;
+ if(!queryTokens.has("boru")||!["esneme","sallan","gevsek","oynuyor","bosluk"].some(x=>queryTokens.has(x)))return null;
  const candidates=(records||[]).map(unwrap).filter(r=>{
   if(history(r)||negativeHistory(r)||!modelMatch(r,requested,true))return false;
-  const body=norm(String(r.title||"")+" "+String(r.group||"")+" "+String(r.content||""));
-  return /boru/.test(body)&&/(esneme|sallan|gevsek|oynuyor)/.test(body)&&/(garanti kapsaminda|garanti kapsam|order girebilir)/.test(body);
+  const bodyText=String(r.title||"")+" "+String(r.group||"")+" "+String(r.content||"");
+  const bodyTokens=new Set(tok(bodyText));
+  const body=norm(bodyText);
+  return bodyTokens.has("boru")&&["esneme","sallan","gevsek","oynuyor"].some(x=>bodyTokens.has(x))&&/(garanti kapsaminda|garanti kapsam|order girebilir)/.test(body);
  });
  return candidates.sort((a,b)=>Number(/v12 cihazlarin borusunda/.test(norm(a.content)))-Number(/v12 cihazlarin borusunda/.test(norm(b.content)))).pop()||null;
 }
