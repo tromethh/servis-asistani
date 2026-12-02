@@ -254,24 +254,39 @@ function resolveParts(records,model,type,all,allowConflicts,variantHint){
   return name;
  };
  const byName=new Map();
- c.forEach(x=>{
-  const recordId=String(x.r.id||((x.r.title||"")+"|"+(x.r.group||"")));
-  const perRecord=new Map();
-  x.rows.forEach(r=>{
-   const key=rowIdentity(r);
-   if(!perRecord.has(key))perRecord.set(key,{name:r.name,codes:new Set()});
-   perRecord.get(key).codes.add(r.code);
-  });
-  perRecord.forEach((entry,key)=>{
-   if(!byName.has(key))byName.set(key,{name:entry.name,records:new Map()});
-   byName.get(key).records.set(recordId,entry.codes);
-  });
- });
+ for(const x of c)for(const row of x.rows){
+  const key=rowIdentity(row);
+  const entry=byName.get(key)||{name:row.name,records:new Map(),variants:new Map(),recordVariants:new Map()};
+  const recordId=String(x.r.id||x.r.title||"");
+  const variantKey=variant(x.r);
+  const recordCodes=entry.records.get(recordId)||new Set();
+  recordCodes.add(row.code);
+  entry.records.set(recordId,recordCodes);
+  entry.recordVariants.set(recordId,variantKey);
+  const variantCodes=entry.variants.get(variantKey)||new Set();
+  variantCodes.add(row.code);
+  entry.variants.set(variantKey,variantCodes);
+  byName.set(key,entry);
+ }
  const conflicts=[];
+ const hasIncomparableSets=sets=>{
+  for(let i=0;i<sets.length;i++)for(let j=i+1;j<sets.length;j++){
+   const a=sets[i],b=sets[j];
+   const aSubset=[...a].every(code=>b.has(code));
+   const bSubset=[...b].every(code=>a.has(code));
+   if(!aSubset&&!bSubset)return true;
+  }
+  return false;
+ };
  for(const [key,entry] of byName.entries()){
-  const signatures=new Set([...entry.records.values()].map(codes=>[...codes].sort().join("|")));
-  const missingVariant=all&&[...variants].some(v=>!entry.records.has(v));
-  if(signatures.size>1||missingVariant){
+  const variantSets=[...entry.variants.values()];
+  const variantSignatures=new Set(variantSets.map(codes=>[...codes].sort().join("|")));
+  const missingVariant=all&&[...variants].some(v=>!entry.variants.has(v));
+  const sameVariantConflict=[...variants].some(v=>{
+   const recordSets=[...entry.records.entries()].filter(([id])=>entry.recordVariants.get(id)===v).map(([,codes])=>codes);
+   return hasIncomparableSets(recordSets);
+  });
+  if(variantSignatures.size>1||missingVariant||sameVariantConflict){
    const codes=[...new Set([...entry.records.values()].flatMap(set=>[...set]))];
    conflicts.push({name:entry.name,key,codes});
   }
