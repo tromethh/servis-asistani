@@ -465,7 +465,7 @@ function evidence(ranked,max){
  return out.join("\n\n---\n\n")||"İlgili doğrulanmış kayıt bulunamadı.";
 }
 function resolvePipeSwayWarranty(records,q,model){
- const requested=String(model||models(q)[0]||"").toUpperCase().replace(/\\s+/g,"");
+ const requested=String(model||models(q)[0]||"").toUpperCase().replaceAll(" ","");
  const queryTokens=new Set(tok(q));
  if(!requested||!aliases(requested).some(x=>["v12","sv20"].includes(norm(x))))return null;
  if(!queryTokens.has("boru")||!["esneme","sallan","gevsek","oynuyor","bosluk"].some(x=>queryTokens.has(x)))return null;
