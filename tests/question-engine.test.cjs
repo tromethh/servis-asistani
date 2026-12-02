@@ -486,3 +486,5 @@ test("V12 boru esneme and sallanma complaint resolves the warranty FS record det
 // Regression suite includes V12/SV20 pipe-sway warranty matching.
 
 // Latest Turkish inflection normalization included in the regression run.
+
+// Validate borusu Turkish inflection regression.
