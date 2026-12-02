@@ -1433,7 +1433,7 @@ function expandedRecordSearch(question,model,interpretation){
    const record=item.record,id=String(record.id||record.title||'');
    if(!id)return;
    const current=fused.get(id)||{record,rankFusion:0,hits:0,bestScore:0};
-   current.rankFusion+=(queryIndex===0?1:1.2)/(50+rank+1);
+   current.rankFusion+=(queryIndex===0?1.8:0.8)/(50+rank+1);
    current.hits++;
    current.bestScore=Math.max(current.bestScore,Number(item.score)||0);
    fused.set(id,current);
@@ -1548,8 +1548,8 @@ JSON dışında hiçbir şey yazma. Şema:
 Karar kuralları:
 - Kayıtlar sorunun esasını açıkça destekliyorsa answer.
 - Model-özel fiyat veya parça ücreti soruluyor ve mevcut soruda model açıkça belirtilmemişse clarify; eski konuşmadan model devralma.
-- Fiyat, taksit, değişen parçaya garanti süresi veya servis prosedürü soruluyorsa ilgili kayıt bu bilgiyi açıkça ve aynı koşul için içermelidir; benzer başlık yeterli değildir.
-- Kayıt bu koşulları açıkça doğrulamıyorsa research.
+- Kullanıcı ücretin uygulanıp uygulanmadığını veya nasıl ilerleyeceğini soruyorsa, aynı model/işlem için kayıtta açıkça yazan ücretsiz/ücretli yönlendirmeyi answer olarak ver. Kesin tutar soruluyorsa ve kayıtta tutar yoksa research.
+- Taksit, değişen parçaya garanti süresi veya özel servis prosedürü ancak aynı koşula ait açık kayıt varsa aktarılır; benzer başlık yeterli değildir.
 - Modeli yalnızca cevap model, parça uyumluluğu, parça kodu, stok veya modele özel işlem açısından gerçekten değişiyorsa sor. Genel teknik kavram, renk/fonksiyon farkı ve genel kullanım açıklaması gibi sorularda model sorma; güvenilir ortak bilgiyi ver, modele göre değişen kısmı açıkça sınırla.
 - Kullanıcı genel bir soru soruyorsa, yalnızca cevabı özelleştirmek için model veya filtre konumu isteme. Önce sorunun cevaplanabilen kısmını yanıtla.
 - Model gibi zorunlu bir bilgi eksikse clarify; ancak bu bilgi gerçekten zorunlu olmalıdır.
@@ -1666,24 +1666,40 @@ function resolveMultiPartCodeList(question,matches,effectiveQuestion=''){
  const conflictText=(result.conflicts||[]).length?'\n\nDOĞRULANMASI GEREKEN KAYITLAR:\n'+result.conflicts.map(item=>'• '+item.name+' — '+item.codes.join(' / ')+' (kayıtlar çelişiyor)').join('\n'):'';
  return list+conflictText;
 }
-function resolveFilterComparison(matches){
+function resolveFilterComparison(matches,question=''){
  const E=window.DysonQuestionEngine;
  if(!E)return '';
+ const requestedModel=extractDysonModel(question);
  const source=[...(matches||[]),...(state.records||[])];
- const seen=new Set();
- for(const record of source){
-  if(!record||seen.has(record.id)||!E.isPartRecord(record))continue;
-  seen.add(record.id);
-  const rows=E.parsePartCodeRows(record);
+ const seen=new Set(),candidates=[];
+ for(const raw of source){
+  if(!raw||seen.has(raw.id)||!E.isPartRecord(raw))continue;
+  seen.add(raw.id);
+  if(requestedModel&&!E.modelMatches(raw,requestedModel,true))continue;
+  const record=E.unwrapRecord(raw),rows=E.parsePartCodeRows(record);
   const blueFront=rows.find(row=>/mavi|blue/i.test(row.name+' '+row.description)&&/on filtre/.test(E.normalizeText(row.name+' '+row.description)));
   const purpleFront=rows.find(row=>/mor|purple/i.test(row.name+' '+row.description)&&/on filtre/.test(E.normalizeText(row.name+' '+row.description)));
-  const blueRear=rows.find(row=>/mavi|blue/i.test(row.name+' '+row.description)&&/arka filtre/.test(E.normalizeText(row.name+' '+row.description)));
   if(!blueFront||!purpleFront)continue;
-  const sourceTitle=record.title||record.group||'ilgili parça listesi';
-  return 'Bilgi Hazinesi’ndeki '+sourceTitle+' kaydına göre:\n• Mor ön filtre: '+purpleFront.code+'\n• Mavi ön filtre: '+blueFront.code+'\n\nBu kayıtta ikisi de ön filtre olarak listelenmiş; görev farkı açıklanmamış, görünen fark renk ve parça kodu. Ayrıca aynı listede mavi arka filtre ('+(blueRear?.code||'kod belirtilmemiş')+') ayrı bir parçadır. Bu bilgi V8 Cyclone (SV55) kaydına aittir.';
+  const variant=E.productVariant(record.title+' '+record.group)||E.extractModels(record.title+' '+record.group).join('/');
+  candidates.push({record,blueFront,purpleFront,variant});
  }
- return '';
+ if(!candidates.length)return '';
+ const variants=new Map();
+ candidates.forEach(x=>{const key=x.variant||E.normalizeText(x.record.title+' '+x.record.group);if(!variants.has(key))variants.set(key,x);});
+ if(!requestedModel&&variants.size>1){
+  const labels=[...variants.values()].map(x=>x.record.title||x.record.group).filter(Boolean);
+  return 'Mavi ve mor filtrelerin parça kodları ve kullanım amacı modele göre değişebilir. Hangi cihazın model kodunu kontrol edelim? '+labels.slice(0,4).join(' / ');
+ }
+ const selected=[...variants.values()][0];
+ const conflicting=candidates.filter(x=>x.variant===selected.variant).filter(x=>x.blueFront.code!==selected.blueFront.code||x.purpleFront.code!==selected.purpleFront.code);
+ if(conflicting.length)return 'Bu model için bilgi hazinesindeki filtre kayıtlarında çelişkili parça kodları var. Yanlış kod vermemek için kaydı doğrulamak gerekiyor.';
+ const rows=E.parsePartCodeRows(selected.record);
+ const blueRear=rows.find(row=>/mavi|blue/i.test(row.name+' '+row.description)&&/arka filtre/.test(E.normalizeText(row.name+' '+row.description)));
+ const sourceTitle=selected.record.title||selected.record.group||'ilgili parça listesi';
+ const modelNote=requestedModel?'':('\n\nNot: Bulduğum karşılaştırma '+sourceTitle+' kaydına, yani bu model varyantına aittir. Cihazınız farklıysa model kodunu paylaşın.');
+ return 'Bilgi Hazinesi’ndeki '+sourceTitle+' kaydına göre:\n• Mor ön filtre: '+selected.purpleFront.code+'\n• Mavi ön filtre: '+selected.blueFront.code+'\n\nKayıtta ikisi de ön filtre olarak listelenmiş; görev farkı ayrıca açıklanmamış. Görünen fark renk ve parça kodudur.'+(blueRear?'\n• Mavi arka filtre: '+blueRear.code+' (ayrı bir parçadır)':'')+modelNote;
 }
+
 function resolvePartVariantHint(question){
  const E=window.DysonQuestionEngine;
  const q=E?E.normalizeText(question):String(question||'').toLowerCase();
@@ -1692,30 +1708,7 @@ function resolvePartVariantHint(question){
  if(/v10.*submarine|submarine.*v10/.test(q))return 'submarine';
  return '';
 }
-function resolveKnownServiceFeeAnswer(question,model,matches){
- const E=window.DysonQuestionEngine;
- if(!E||!model)return null;
- const q=E.normalizeText(question);
- if(!/(servis|onarim|tamir|ucret|fiyat|bedel)/.test(q))return null;
- const candidates=(matches||[]).map(E.unwrapRecord).filter(r=>{
-  if(!E.modelMatches(r,model,true)||E.isHistoryRecord(r))return false;
-  const title=E.normalizeText(r.title||'');
-  const body=E.normalizeText(r.content||'');
-  const all=title+' '+body;
-  return /(servis|onarim|tamir)/.test(all)&&/(ucretli|ucretsiz|ucret|fiyat)/.test(all)&&/(boru|wand)/.test(all)&&/(destek|yonlendir|alinmasi|alinmasi|gonder)/.test(all);
- }).sort((a,b)=>{
-  const score=r=>{const t=E.normalizeText(r.title||'');return (t.includes('servis sureci')?8:0)+(t.includes('boru')?6:0)+(E.normalizeText(r.content||'').includes('ucretli boru')?8:0);};
-  return score(b)-score(a);
- });
- const record=candidates[0];
- if(!record)return null;
- const body=E.normalizeText(record.content||'');
- if(!/(ucretsiz destek sunulamayacagi|ucretsiz gonderilemedigi|ucretli boru alim)/.test(body))return null;
- return {
-  record,
-  answer:'Bilgi Hazinesi’ndeki V15 boru esneme kaydına göre, bu vakada ücretsiz destek sunulamayacağı ve ücretli boru alımına yönlendirme yapılması gerektiği belirtilmiş. Ancak kayıtta net ücret tutarı bulunmuyor. Bu kayıt tek bir boru esneme vakasına ait; genel V15 servis tarifesi değildir. Güncel bedel için servis teklifinin kontrol edilmesi gerekir.'
- };
-}
+
 function resolvePartDetails(question,effectiveQuestion,matches){
  const E=window.DysonQuestionEngine;
  const q=String(question||''),context=String(effectiveQuestion||'');
@@ -2110,7 +2103,7 @@ async function sendQuestion(){
    return;
   }
   const engine=window.DysonQuestionEngine;
-  const quickLookup=!photo&&q.trim().split(/\s+/).length<=14&&(!!engine?.isPartCodeIntent(q)||!!engine?.isMyDysonConnectIntent(q)||!!engine?.isRobotMappingIntent(q)||/stok|stock|fiyat|price|uyumlu|compatible/i.test(q)||(/mavi.*mor|mor.*mavi/i.test(q)&&/filtre|filter/i.test(q)));
+  const quickLookup=!photo&&/\b\d{5,}-\d{2,}\b/.test(q);
   const interpretation=quickLookup?null:await interpretCustomerQuery(context.effectiveQuestion,context.historyText,photoParts);
   // Yapay zekâ yorumunun tahmin ettiği model aktif modele dönüştürülmez; model yalnızca kullanıcı mesajı veya açık takip bağlamından alınır.
   const researchQuestion=[context.effectiveQuestion,...(interpretation?.search_queries||[])].filter(Boolean).join(' | ');
@@ -2187,14 +2180,11 @@ async function sendQuestion(){
    }
   }
   const filterComparisonIntent=/(?:mavi.*mor|mor.*mavi)/i.test(q)&&/filtre/i.test(q)||/standart\s+filtre.*(?:mavi.*hepa|hepa.*mavi)|(?:mavi.*hepa|hepa.*mavi).*standart\s+filtre/i.test(q);
-  const filterComparison=filterComparisonIntent?resolveFilterComparison(matches):'';
+  const filterComparison=filterComparisonIntent?resolveFilterComparison(matches,context.effectiveQuestion||q):'';
   const multiPartCodeList=partCodeQuestion?resolveMultiPartCodeList(q,matches):'';
   const contextualFilterCodeList=resolveContextualFilterCodeList(q);
   const directPartMatch=partCodeQuestion&&!!details.code;
-  const knownServiceAnswer=resolveKnownServiceFeeAnswer(context.effectiveQuestion||q,model,matches);
-  // Aynı model ve aynı servis vakası için açık kayıt varsa, tutar kayıtlı olmasa bile
-  // kayıttaki işlem yönlendirmesini aktar; genel internetin tahmin üretmesine izin verme.
-  // V12 filtre bakım talimatı parça-kodu kaydından cevaplanamaz; resmî bakım rehberi zorunlu.
+  // Ücretin uygulanıp uygulanmadığı ile kesin tutar ayrı değerlendirilir; karar genel kanıta dayanır.
   const assessment=stockQuestion||partCodeQuestion&&!details.code&&!multiPartCodeList
    ? {decision:'research',reason:'Parça kodu veya anlık stok bilgisi dış kaynaklardan doğrulanmalı.'}
    : directPartMatch
@@ -2203,8 +2193,6 @@ async function sendQuestion(){
      ? {decision:'answer',reason:'İstenen parçaların kodları ayrı ayrı eşleştirildi.'}
     : filterComparison
      ? {decision:'answer',reason:'İki filtre de aynı modelin parça listesinde bulundu.'}
-     : knownServiceAnswer
-      ? {decision:'answer',reason:'Aynı model ve servis vakası için Bilgi Hazinesi’nde açık kayıt bulundu.'}
      : !matches.length
       ? {decision:'research',reason:'Bilgi Hazinesi’nde eşleşen kayıt yok; önce Dyson Türkiye, sonuç yetersizse genel internet araştırılmalı.'}
       : await assessKnowledge(context.effectiveQuestion,model,matches,context.historyText,photoParts);
@@ -2225,9 +2213,7 @@ async function sendQuestion(){
    if(!loading.querySelector('.research-complete')&&!loading.querySelector('.general-source-card')&&!loading.querySelector('.no-result-card'))showNoResult(loading);
   }else{
    const prompt='MÜŞTERİ İHTİYACI: '+JSON.stringify(interpretation||{})+'\nKULLANICI SORUSU:\n'+context.effectiveQuestion+'\nAKTİF MODEL: '+(model||'Belirtilmedi')+'\nÖNCEKİ KONUŞMA (yalnızca açık takip bağlamı):\n'+(context.historyText||'Yok')+'\nBİLGİ HAZİNESİ KAYITLARI:\n'+recordContext(matches,context.effectiveQuestion,model)+'\n\nKESİN KURALLAR: Yeni bağımsız soruda eski konuşmadan model çıkarma. Model belirtilmemişse model-özel fiyat veya parça ücreti yazma; modelini sor. Yalnızca ilgili model/işlem için kayıtta açıkça bulunan tutarı aktar; kayıtta yoksa fiyat verme ve güncel ücretin servis tarafından teyit edilmesi gerektiğini belirt. Bir yıllık parça garantisi, taksit, kargo ve servis prosedürünü yalnızca kayıt açıkça doğruluyorsa söyle. İlgisiz kaydı kaynak gösterme.\nYANIT STİLİ: İlk cümlede doğrudan cevap ver. Gereksiz giriş yapma. Basit soruya kısa cevap ver. Yalnızca kayıtların açıkça desteklediği bilgiyi aktar.';
-   answer=knownServiceAnswer
-    ? knownServiceAnswer.answer
-    : multiPartCodeList
+   answer=multiPartCodeList
      ? multiPartCodeList
     : contextualFilterCodeList
      ? contextualFilterCodeList
@@ -2238,7 +2224,7 @@ async function sendQuestion(){
      : await callAI([...photoParts,{text:prompt}],aiRules);
    setBubbleAnswer(loading,answer);loading.classList.add('knowledge-result');
    state.chat.push({q,answer,model,effectiveQuestion:context.effectiveQuestion,partType:details.type,partCode:contextualFilterCodeList||multiPartCodeList?'':details.code});
-   const answerSource=knownServiceAnswer?.record||matches[0]||null;
+   const answerSource=matches[0]||null;
    attachAnswerFeedback(loading,q,answer,answerSource);
    if(answerSource){
     const relatedBtn=document.createElement('button');relatedBtn.type='button';relatedBtn.className='related-record-link';relatedBtn.textContent='İlgili kaydı görüntüle · '+answerSource.title;relatedBtn.dataset.relatedRecord=answerSource.id;loading.append(relatedBtn);
