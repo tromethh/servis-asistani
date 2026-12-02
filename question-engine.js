@@ -223,8 +223,24 @@ function detectPartType(q){const s=norm(q);if(/ana govde|motor govde|main body/.
 const TYPE={"ana gövde":["ana gövde","main body"],"hazne kızağı":["hazne kızağı","bin runner"],"hazne giriş vanası":["hazne giriş vanası","bin inlet valve"],"hazne kapağı":["hazne kapağı","dust bin lid"],hazne:["hazne","toz haznesi","şeffaf toz haznesi","şeffaf hazne","dust bin","dustbin","bin"],"mavi HEPA filtre":["mavi hepa filtre","mavi hepa","blue hepa filter"],"standart filtre":["standart filtre","standard filter"],filtre:["filtre","filter","hepa","ön filtre","arka filtre"],batarya:["batarya","pil","battery"],"şarj adaptörü":["şarj adaptörü","şarj aleti","charger"],başlık:["başlık","motorhead","motorbar","fluffy","submarine","soft roller","floor head"],boru:["boru","uzatma borusu","wand"],rulo:["rulo","brush bar"],kapak:["kapak","lid"]};
 function rowsFor(rows,type){if(!type)return rows;if(type==="hazne")return rows.filter(r=>/^(?:seffaf )?(?:toz )?hazne(?: assembly)?$|^dust ?bin(?: assembly)?$|^dustbin$|^bin$/.test(norm(r.name)));if(type==="hazne kızağı")return rows.filter(r=>/^(?:hazne kizagi|bin runner)$/.test(norm(r.name)));if(type==="hazne giriş vanası")return rows.filter(r=>/^(?:hazne giris vanasi|bin inlet valve)$/.test(norm(r.name)));if(type==="hazne kapağı")return rows.filter(r=>/^(?:hazne kapagi|dust bin lid)$/.test(norm(r.name)));if(type==="mavi HEPA filtre")return rows.filter(r=>/filtre|filter/i.test(r.name)&&/mavi|blue|hepa/i.test(r.name+" "+r.description));if(type==="standart filtre")return rows.filter(r=>/filtre|filter/i.test(r.name)&&!/mavi|blue|hepa/i.test(r.name+" "+r.description));const terms=(TYPE[type]||[type]).map(norm);return rows.filter(r=>terms.some(t=>norm(r.name)===t||norm(r.name).startsWith(t+" ")||norm(r.name).includes(t)));}
 function variant(r){const x=unwrap(r),s=String(x.title||"")+" "+String(x.group||""),ms=models(s);const consumer=ms.find(m=>/^V\d/.test(m)||m==="GEN5");const services=ms.filter(m=>/^SV\d/.test(m)).sort();if(consumer)return norm(consumer+(services.length?" "+services.join(" "):""));const service=ms.find(m=>/^SV/.test(m));if(service){const alias=aliases(service).find(a=>/^v\d/.test(a)||a==="gen5");return norm((alias||service)+" "+service);}return norm(s.replace(/\b(parça|yedek|aksesuar|liste|kodları|açıklamaları|dyson)\b/gi," "));}
+function rowMatchesModel(row,model,record){
+ if(!model)return true;
+ const requested=String(model).toUpperCase().replace(/\s+/g,"");
+ const rowModels=models(String(row.compatibilityNote||"")+" "+String(row.description||""));
+ if(!rowModels.length)return true;
+ const recordModels=models(String(record?.title||"")+" "+String(record?.group||""));
+ const requestAliases=new Set(aliases(requested).map(norm));
+ if(/^SV\d/.test(requested)){
+  if(rowModels.includes(requested))return true;
+  if(!recordModels.includes(requested))return false;
+  const rowSV=rowModels.filter(code=>/^SV\d/.test(code));
+  if(rowSV.length)return false;
+  return rowModels.some(code=>requestAliases.has(norm(code)));
+ }
+ return rowModels.some(code=>requestAliases.has(norm(code))||aliases(code).some(alias=>requestAliases.has(norm(alias))));
+}
 function resolveParts(records,model,type,all,allowConflicts,variantHint){
- const c=(records||[]).map(unwrap).filter(r=>!history(r)&&partRecord(r)&&modelMatch(r,model,true)&&(!variantHint||norm(String(r.title||"")+" "+String(r.group||"")).includes(norm(variantHint)))).map(r=>({r,rows:rowsFor(parseRows(r),all?"":type)})).filter(x=>x.rows.length);
+ const c=(records||[]).map(unwrap).filter(r=>!history(r)&&partRecord(r)&&modelMatch(r,model,true)&&(!variantHint||norm(String(r.title||"")+" "+String(r.group||"")).includes(norm(variantHint)))).map(r=>({r,rows:rowsFor(parseRows(r),all?"":type).filter(row=>rowMatchesModel(row,model,r))})).filter(x=>x.rows.length);
  if(!c.length)return {status:"missing",rows:[],question:"",conflicts:[]};
  const variants=new Set(c.map(x=>variant(x.r)));
  const rowIdentity=r=>{
@@ -239,7 +255,7 @@ function resolveParts(records,model,type,all,allowConflicts,variantHint){
  };
  const byName=new Map();
  c.forEach(x=>{
-  const recordId=String(x.r.id||x.r.title||"");
+  const recordId=variant(x.r);
   const perRecord=new Map();
   x.rows.forEach(r=>{
    const key=rowIdentity(r);
@@ -254,12 +270,13 @@ function resolveParts(records,model,type,all,allowConflicts,variantHint){
  const conflicts=[];
  for(const [key,entry] of byName.entries()){
   const signatures=new Set([...entry.records.values()].map(codes=>[...codes].sort().join("|")));
-  if(signatures.size>1){
+  const missingVariant=all&&[...variants].some(v=>!entry.records.has(v));
+  if(signatures.size>1||missingVariant){
    const codes=[...new Set([...entry.records.values()].flatMap(set=>[...set]))];
    conflicts.push({name:entry.name,key,codes});
   }
  }
- if(variants.size>1&&(all||conflicts.length)&&!allowConflicts){
+ if(variants.size>1&&conflicts.length&&!allowConflicts){
   return {status:"clarify",rows:[],question:"Bu model koduyla birden fazla ürün varyantı için farklı parça kayıtları var ("+[...new Set(c.map(x=>x.r.title||x.r.group))].join(" / ")+"). Cihazınızın ürün adı hangisi?",conflicts};
  }
  if(conflicts.length&&!allowConflicts){
