@@ -1344,7 +1344,7 @@ function modelAliases(model){
 function resolveConversation(question){
 const history=state.chat.slice(-12),prior=[...history].reverse().find(x=>x&&(x.q||x.effectiveQuestion));
 const explicitModel=extractDysonModel(question);
-const modelOnlyReply=!!explicitModel&&/^(?:dyson\s*)?(?:v\s?\d{1,2}[a-z]?|gen\s?5|sv\s?\d{2,3}|(?:wp|hp|ph|bp|tp|am|dp|hd|hs|ab|er|rb)\s?\d{2,3}[a-z]?)$/i.test(question.trim());
+const modelOnlyReply=!!explicitModel&&/^(?:dyson\s*)?(?:v\s?\d{1,2}[a-z]?|gen\s?5|sv\s?\d{2,3}|(?:wp|hp|ph|bp|tp|am|dp|hd|hs|hh|cy|ab|er|rb)\s?\d{2,3}[a-z]?)$/i.test(question.trim());
 const generalStockInventory=/\b(hangi cihaz(?:lar|ların)|hangi model(?:ler|lerin)|tüm cihazlar|tüm modeller|stoklarda olan|stokta olan|stokta bulunan)\b/i.test(question)&&/hazne|filtre|batarya|başlık|boru|yedek parça/i.test(question);
 const switchesProduct=/airblade|supersonic|airwrap|purifier|corrale|airstrait/i.test(question);
 const recentProductSwitch=[...history].reverse().find(x=>/airblade|supersonic|airwrap|purifier|corrale|airstrait/i.test(String(x?.q||x?.effectiveQuestion||'')));
