@@ -343,7 +343,7 @@ function evidence(ranked,max){
  const limit=Math.max(1200,Math.min(Number(max)||9000,9000)),out=[],seen=new Set();let used=0,count=0;
  for(const x of ranked||[]){
   const r=unwrap(x.record||x);if(x.history||negativeHistory(r))continue;
-  const body=String(r.content||"").replace(/\\\\{1,2}r?\\\\n/g,"\n").replace(/\\r?\\n/g,"\n").trim();
+  const body=String(r.content||"").replace(/\\{1,2}r/g,"\r").replace(/\\{1,2}n/g,"\n").trim();
   const signature=norm(body).slice(0,900);
   if(signature&&seen.has(signature))continue;
   if(signature)seen.add(signature);
