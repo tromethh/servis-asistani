@@ -464,5 +464,17 @@ function evidence(ranked,max){
  }
  return out.join("\n\n---\n\n")||"İlgili doğrulanmış kayıt bulunamadı.";
 }
-return {normalizeText:norm,tokens:tok,extractModels:models,aliasesFor:aliases,unwrapRecord:unwrap,modelMatches:modelMatch,isHistoryRecord:history,isNegativeHistory:negativeHistory,parseQuestionAnswer:qa,isPartRecord:partRecord,parsePartCodeRows:parseRows,detectPartType:detectPartType,partRowsForType:rowsFor,productVariant:variant,resolvePartCodes:resolveParts,isExplicitContinuation:explicitContinuation,isPartCodeIntent:isPartCodeIntent,isMaintenanceIntent:isMaintenanceIntent,hasProceduralEvidence:hasProceduralEvidence,isMyDysonConnectIntent:isMyDysonConnectIntent,isRobotMappingIntent:isRobotMappingIntent,hasSetupEvidence:hasSetupEvidence,resolveConversationModel:conversationModel,searchRecords:search,buildEvidenceContext:evidence};
+function resolvePipeSwayWarranty(records,q,model){
+ const requested=String(model||models(q)[0]||"").toUpperCase().replace(/\\s+/g,"");
+ const query=norm(q);
+ if(!requested||!aliases(requested).some(x=>["v12","sv20"].includes(norm(x))))return null;
+ if(!/\\bboru\\b/.test(query)||!/(esneme|sallan|gevsek|oynuyor|bosluk)/.test(query))return null;
+ const candidates=(records||[]).map(unwrap).filter(r=>{
+  if(history(r)||negativeHistory(r)||!modelMatch(r,requested,true))return false;
+  const body=norm(String(r.title||"")+" "+String(r.group||"")+" "+String(r.content||""));
+  return /boru/.test(body)&&/(esneme|sallan|gevsek|oynuyor)/.test(body)&&/(garanti kapsaminda|garanti kapsam|order girebilir)/.test(body);
+ });
+ return candidates.sort((a,b)=>Number(/v12 cihazlarin borusunda/.test(norm(a.content)))-Number(/v12 cihazlarin borusunda/.test(norm(b.content)))).pop()||null;
+}
+return {normalizeText:norm,tokens:tok,extractModels:models,aliasesFor:aliases,unwrapRecord:unwrap,modelMatches:modelMatch,isHistoryRecord:history,isNegativeHistory:negativeHistory,parseQuestionAnswer:qa,isPartRecord:partRecord,parsePartCodeRows:parseRows,detectPartType:detectPartType,partRowsForType:rowsFor,productVariant:variant,resolvePartCodes:resolveParts,isExplicitContinuation:explicitContinuation,isPartCodeIntent:isPartCodeIntent,isMaintenanceIntent:isMaintenanceIntent,hasProceduralEvidence:hasProceduralEvidence,isMyDysonConnectIntent:isMyDysonConnectIntent,isRobotMappingIntent:isRobotMappingIntent,hasSetupEvidence:hasSetupEvidence,resolvePipeSwayWarranty:resolvePipeSwayWarranty,resolveConversationModel:conversationModel,searchRecords:search,buildEvidenceContext:evidence};
 });
