@@ -1460,6 +1460,7 @@ function sanitizeGeneralResearchAnswer(answer,sourceText){
  const pricePattern=/(?:₺\s*)?\b\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{1,2})?\s*(?:TL|₺)\b/gi;
  const sourceCompact=source.toLocaleLowerCase('tr-TR').replace(/\s+/g,'');
  safe=safe.replace(pricePattern,match=>sourceCompact.includes(match.toLocaleLowerCase('tr-TR').replace(/\s+/g,''))?match:'[Kaynaklarda doğrulanmış fiyat bulunmuyor.]');
+ safe=safe.replace(/\b\d{5,}-\d{2,}\b/g,code=>source.includes(code)?code:'[Kaynaklarda doğrulanmış parça kodu bulunmuyor.]');
  return safe;
 }
 function sanitizeGroundedAnswer(answer,sourceText){
@@ -2015,6 +2016,7 @@ async function runApprovedResearch(ctx){
     if(!general.results.length)return {results:[],answer:'SONUÇ YOK',webContext:''};
    }
   }
+  answer=sanitizeGeneralResearchAnswer(answer,webContext);
   if(silent){
    if(webContext)addSuggestedQuestions(bubble,question,answer||'Bilgi Hazinesi yanıtı',model,matches,webContext);
    return {results:relevant,answer,webContext};
