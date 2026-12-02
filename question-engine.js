@@ -92,14 +92,15 @@ function modelMatch(r,m,strict){
  if(!m)return true;
  const p=models(String(x.title||"")+" "+String(x.group||"")),c=models(x.content);
  const requested=String(m).toUpperCase().replace(/\s+/g,"");
- // SV codes identify exact variants. A stray mention of another model in the body
- // must not make a V8/SV10 record eligible for an SV55 question.
- if(/^SV\d/.test(requested)){
-  if(p.includes(requested)||c.includes(requested))return true;
-  if(p.length||c.length)return false;
-  return !strict;
- }
  const requestAliases=new Set(aliases(requested).map(norm));
+ if(/^SV\d/.test(requested)){
+  if(p.includes(requested))return true;
+  const familyInTitle=p.some(token=>requestAliases.has(norm(token)));
+  if(p.length&&!familyInTitle)return false;
+  if(c.includes(requested))return true;
+  if(strict)return false;
+  return p.length+c.length===0;
+ }
  const hit=list=>list.some(token=>{
   const key=norm(token);
   if(requestAliases.has(key))return true;
@@ -107,8 +108,6 @@ function modelMatch(r,m,strict){
  });
  const primaryConsumers=p.filter(z=>/^(V\d|GEN5)/.test(z));
  if(/^(V\d|GEN5)/.test(requested)&&primaryConsumers.length&&!primaryConsumers.includes(requested))return false;
- // Prefer the explicit identity in title/group. Only fall back to body model labels
- // when the record has no conflicting product identity of its own.
  if(hit(p))return true;
  if(p.length)return false;
  if(hit(c))return true;
