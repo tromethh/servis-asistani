@@ -5,7 +5,20 @@ const STOP=new Set(["ve","ile","bir","bu","şu","o","ne","nasıl","nasil","nedir
 const SYN={filtre:["filter","hepa","ön filtre","arka filtre","pre filter","filter cleaning","filter wash","temizlik","wash","clean"],hazne:["toz haznesi","şeffaf hazne","dust bin","dustbin"],boru:["uzatma borusu","wand","tube"],başlık:["motorhead","motorbar","fluffy","submarine","floor head"],batarya:["pil","battery"],mavi:["blue"],mor:["purple"],çatlak:["kırık","kırıldı","çatladı","hasar"],esneme:["gevşek","oynuyor","sallanıyor","boşluk"],haritalandırma:["haritalama","harita","mapping"],bağlanma:["eşleştirme","bağlama","connect","pair"],temizlik:["temizle","clean","cleaning","wash","yıka","rinse","dry"],temizle:["temizlik","clean","cleaning","wash","yıka"]};
 function norm(v){return String(v||"").replace(/\b(SV\s?\d{2,3}|V\s?\d{1,2}[A-Z]?|GEN\s?5)(?=[A-ZÇĞİÖŞÜ])/gi,"$1 ").toLocaleLowerCase("tr-TR").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/ı/g,"i").replace(/\bgovede\b/g,"govde").replace(/\bstoktu\b/g,"stokta").replace(/\blaser\b/g,"lazer").replace(/\bfilters?\b/g,"filtre").replace(/[^a-z0-9]+/g," ").replace(/\s+/g," ").trim();}
 const STEM={filtresi:"filtre",filtreyi:"filtre",filtrenin:"filtre",filtreler:"filtre",filtreleri:"filtre",haznesi:"hazne",hazneyi:"hazne",haznenin:"hazne",basligi:"baslik",basligini:"baslik",basliklari:"baslik",bataryasi:"batarya",bataryayi:"batarya",parcasi:"parca",parcanin:"parca",kodlari:"kod",kodunu:"kod",kodu:"kod",temizlenir:"temizlik",temizlenmelidir:"temizlik",temizlenmeli:"temizlik",temizlenmesi:"temizlik",temizligi:"temizlik",temizligini:"temizlik",temizleme:"temizlik",temizlemek:"temizlik",yikanir:"yika",yikanmali:"yika",yikanmalidir:"yika",yikanarak:"yika",yikanip:"yika",yikama:"yika",yikayin:"yika",garantisi:"garanti",garantinin:"garanti",ucreti:"ucret",ucretini:"ucret",ucretler:"ucret",ucretleri:"ucret",ucretli:"ucret",ucretsiz:"ucret",fiyati:"fiyat",fiyatini:"fiyat",bedeli:"bedel",bedelini:"bedel",motorunda:"motor",motoru:"motor",ucretli:"ucret",tamiri:"tamir",tamirini:"tamir",uygulamasini:"uygulama",uygulamasi:"uygulama",baglayabilirim:"bagla",baglanir:"bagla",baglanmiyor:"bagla",kurutulmalidir:"kurut",kurutulmali:"kurut",kurutulmasi:"kurut",kurutun:"kurut",kurutulup:"kurut",gonderimlerinde:"gonderim",gonderiminde:"gonderim",gonderimleri:"gonderim",gonderimi:"gonderim",gonderilmesi:"gonderim",gonderilir:"gonderim",sureci:"surec",surecleri:"surec",haritalandirilir:"haritalandirma",haritalama:"haritalandirma",haritalandirmak:"haritalandirma"};
-function tok(v){return norm(v).split(" ").map(t=>STEM[t]||t).filter(t=>t.length>1&&!STOP.has(t));}
+function stemToken(token){
+ const t=String(token||"");
+ if(STEM[t])return STEM[t];
+ const suffixes=["larimizdan","lerimizden","larinizdan","lerinizden","larimiz","lerimiz","lariniz","leriniz","larindan","lerinden","larinda","lerinde","larinin","lerinin","larina","lerine","lardan","lerden","larda","lerde","larini","lerini","siniz","sınız","sunuz","sünüz","imiz","ımız","umuz","ümüz","iniz","ınız","unuz","ünüz","indan","inden","unda","ünde","suna","sine","sini","sunu","sünü","daki","deki","taki","teki","dan","den","tan","ten","nin","nın","nun","nün","yla","yle","lar","ler","dır","dir","dur","dür","tır","tir","tur","tür","mış","miş","muş","müş","yor","ıyor","iyor","uyor","üyor","acak","ecek","malı","meli","arak","erek","ınca","ince","unca","ünce","yıp","yip","yup","yüp","ıp","ip","up","üp","mak","mek","nda","nde","nı","ni","nu","nü","ya","ye","da","de","ta","te","ı","i","u","ü","a","e"];
+ for(const suffix of suffixes){
+  if(t.endsWith(suffix)&&t.length-suffix.length>=3){
+   let root=t.slice(0,-suffix.length);
+   if(root.endsWith("g"))root=root.slice(0,-1)+"k";
+   return root;
+  }
+ }
+ return t;
+}
+function tok(v){return [...new Set(norm(v).split(" ").map(t=>stemToken(t)).filter(t=>t.length>1&&!STOP.has(t)))];}
 function models(v){const s=String(v||"").toLocaleUpperCase("tr-TR"),out=[],re=/(?:^|[^A-Z0-9])(SV\s?\d{2,3}|V\s?\d{1,2}[A-Z]?|GEN\s?5|(?:WP|HP|PH|BP|TP|AM|DP|HD|HS|AB|ER|RB)\s?\d{2,3}[A-Z]?)(?=$|[^A-Z0-9])/g;let m;while((m=re.exec(s))!==null){const x=m[1].replace(/\s+/g,"");if(!out.includes(x))out.push(x);} (s.match(/(?:SV\d{2,3}|V\d{1,2}[A-Z]?|GEN5)(?=[A-ZÇĞİÖŞÜ])/g)||[]).forEach(x=>{if(!out.includes(x))out.push(x);});return out;}
 function aliases(m){const k=String(m||"").toUpperCase().replace(/\s+/g,"");return [...new Set((ALIASES[k]||[k]).concat([k]).map(norm).filter(Boolean))];}
 function extractEmbeddedJson(text){
@@ -53,28 +66,44 @@ function unwrap(r){
 }
 function modelMatch(r,m,strict){
  const x=unwrap(r),identity=norm(String(x.title||"")+" "+String(x.group||""));
- if(/\b(nurovi|roborock|dreame|ecovacs|shark|irobot|roomba|xiaomi|eufy|tineco)\b/.test(identity)&&!identity.includes("dyson"))return false;
+ if(/\\b(nurovi|roborock|dreame|ecovacs|shark|irobot|roomba|xiaomi|eufy|tineco)\\b/.test(identity)&&!identity.includes("dyson"))return false;
  if(!m)return true;
  const p=models(String(x.title||"")+" "+String(x.group||"")),c=models(x.content);
- const requested=String(m).toUpperCase().replace(/\s+/g,"");
- if(/^SV\d/.test(requested)){
-  if(p.includes(requested))return true;
-  if(strict)return false;
-  if(c.includes(requested))return true;
-  return p.length+c.length===0;
- }
- const primaryConsumers=p.filter(z=>/^(V\d|GEN5)/.test(z));
- if(/^(V\d|GEN5)/.test(requested)&&primaryConsumers.length&&!primaryConsumers.includes(requested))return false;
- const requestAliases=aliases(requested);
- const hit=list=>list.some(token=>token===requested||(/^SV\d/.test(token)&&requestAliases.includes(norm(token))));
- if(hit(p))return true;
+ const requested=String(m).toUpperCase().replace(/\\s+/g,"");
+ const requestAliases=new Set(aliases(requested).map(norm));
+ const hit=list=>list.some(token=>{
+  const key=norm(token);
+  if(requestAliases.has(key))return true;
+  return aliases(token).some(alias=>requestAliases.has(norm(alias)));
+ });
+ const primaryConsumers=p.filter(z=>/^(V\\d|GEN5)/.test(z));
+ if(/^(V\\d|GEN5)/.test(requested)&&primaryConsumers.length&&!primaryConsumers.includes(requested))return false;
+ // Model identity may be recorded in the body of an FS/OCR document rather than its title.
+ // Strict means an explicit matching model/family must exist somewhere in the record,
+ // not that the title must contain it.
+ if(hit(p)||hit(c))return true;
  if(strict)return false;
- if(hit(c))return true;
  return p.length+c.length===0;
 }
 function history(r){const x=unwrap(r),s=norm(x.category)+" "+norm(x.group),id=String(x.id||"");if(/soru.?cevap.?gecmisi|sorucevapgecmisi|cozum.?takibi|history/.test(s))return true;return /sorulan sorular/.test(norm(x.category))&&/^(?:nova_q_|qa_)/i.test(id);}
 function negativeHistory(r){if(!history(r))return false;const x=unwrap(r),s=norm(x.content)+" "+norm(x.title);return /fs destegi|sonuc yok|yeterli kayit bulunamadi|dogrulayacak yeterli/.test(s);}
-function qa(r){let v=String((r||{}).content||"").trim();for(let i=0;i<3;i++){try{const p=JSON.parse(v);if(p&&typeof p==="object"){if(p.question||p.answer)return {question:String(p.question||""),answer:String(p.answer||"")};if(typeof p.content==="string"){v=p.content;continue;}}else if(typeof p==="string"){v=p;continue;}}catch{}break;}const m=v.match(/(?:^|\n)\s*SORU\s*:\s*([\s\S]*?)\n+\s*(?:YANIT|CEVAP)\s*:\s*([\s\S]*)$/i);return m?{question:m[1].trim(),answer:m[2].trim()}:null;}
+function qa(r){
+ let v=String((r||{}).content||"").trim();
+ for(let i=0;i<3;i++){
+  try{
+   const p=JSON.parse(v);
+   if(p&&typeof p==="object"){
+    if(p.question||p.answer)return {question:String(p.question||""),answer:String(p.answer||"")};
+    if(typeof p.content==="string"){v=p.content;continue;}
+   }else if(typeof p==="string"){v=p;continue;}
+  }catch{}
+  break;
+ }
+ // OCR and earlier upload flows sometimes persisted escaped line breaks literally.
+ v=v.replace(/\\\\{1,2}r?\\\\n/g,"\n").replace(/\\r?\\n/g,"\n");
+ const m=v.match(/(?:^|\n)\s*SORU\s*:\s*([\s\S]*?)\n+\s*(?:YANIT|CEVAP)\s*:\s*([\s\S]*)$/i);
+ return m?{question:m[1].trim(),answer:m[2].trim()}:null;
+}
 function partRecord(r){const x=unwrap(r),c=norm(x.category),t=norm(x.title),body=String(x.content||"").replace(/[‐‑‒–—−]/g,"-");if(history(x))return false;const listTitle=/parca listesi|parca kodlari|yedek parca listesi|yedek parca kodlari|aksesuar listesi|part list|part codes/.test(t);return listTitle||(/parca|yedek|aksesuar|part/.test(c)&&/\b\d{5,}-\d{2,}\b/.test(body));}
 function cleanName(s){return String(s||"").replace(/^\s*[-*•\d.)]+\s*/,"").replace(/^[|:;,–-]+\s*/,"").replace(/^parça\s*adı\s*:\s*/i,"").replace(/\s*(?:\||;)?\s*(?:parça\s*kodu|part\s*number)\s*:.*/i,"").replace(/\s+/g," ").trim().replace(/[|:;,–-]+$/,"").trim();}
 function parseRows(r){
@@ -314,15 +343,15 @@ function evidence(ranked,max){
  const limit=Math.max(1200,Math.min(Number(max)||9000,9000)),out=[],seen=new Set();let used=0,count=0;
  for(const x of ranked||[]){
   const r=unwrap(x.record||x);if(x.history||negativeHistory(r))continue;
-  const body=String(r.content||"").replace(/\\r\\n/g,"\n").replace(/\\n/g,"\n").trim();
+  const body=String(r.content||"").replace(/\\\\{1,2}r?\\\\n/g,"\n").replace(/\\r?\\n/g,"\n").trim();
   const signature=norm(body).slice(0,900);
   if(signature&&seen.has(signature))continue;
   if(signature)seen.add(signature);
-  const head="[KAYNAK "+(count+1)+"] "+(r.title||"Başlıksız")+"\nKategori: "+(r.category||"")+" / "+(r.group||"")+(r.contentTruncated?"\nKAYNAK UYARISI: OCR metni kesilmiş; eksik kısımlardan çıkarım yapma.":"")+"\n";
+  const head="[KAYNAK "+(count+1)+"] "+(r.title||"Başlıksız")+" | Kayıt ID: "+String(r.id||"")+"\nKategori: "+(r.category||"")+" / "+(r.group||"")+(r.contentTruncated?"\nKAYNAK UYARISI: OCR metni kesilmiş; eksik kısımlardan çıkarım yapma.":"")+"\n";
   const n=Math.max(0,limit-used-head.length-100);if(!n)break;
   const block=head+(body.length>n?body.slice(0,n)+"…":body);
   if(used+block.length>limit)break;
-  out.push(block);used+=block.length+10;count++;if(count>=7)break;
+  out.push(block);used+=block.length+10;count++;if(count>=10)break;
  }
  return out.join("\n\n---\n\n")||"İlgili doğrulanmış kayıt bulunamadı.";
 }
