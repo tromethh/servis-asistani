@@ -385,7 +385,21 @@ function search(records,q,model,opts){
   const queryPhrase=" "+query+" ";
   if(query&&titlePhrase.includes(queryPhrase))score+=24;
   if(query&&groupPhrase.includes(queryPhrase))score+=14;
-  if(model){const identityModels=models(String(r.title||"")+" "+String(r.group||""));const aliases=aliasesForScoring(model);const explicitIdentity=identityModels.some(token=>token===String(model).toUpperCase().replace(/\s+/g,"")||aliases.includes(norm(token)));score+=modelMatch(r,model,true)?(explicitIdentity?50:12):-18;}
+  if(model){
+   const identityModels=models(String(r.title||"")+" "+String(r.group||""));
+   const modelAliases=aliasesForScoring(model);
+   const explicitIdentity=identityModels.some(token=>token===String(model).toUpperCase().replace(/\s+/g,"")||modelAliases.includes(norm(token)));
+   const requested=String(model).toUpperCase().replace(/\s+/g,"");
+   const contentLineMatch=String(r.content||"").replace(/\\r?\\n/g,"\n").split(/\n+/).some(line=>{
+    const lineModels=models(line);
+    const hasModel=/^SV\d/.test(requested)?lineModels.includes(requested):lineModels.some(token=>modelAliases.includes(norm(token)));
+    if(!hasModel)return false;
+    const lineTokens=new Set(tok(line));
+    const lineHits=original.filter(token=>lineTokens.has(token)).length;
+    return lineHits>=Math.min(2,original.length);
+   });
+   score+=modelMatch(r,model,true)?(explicitIdentity?50:contentLineMatch?46:12):-18;
+  }
   if(opts.partOnly)score+=partRecord(r)?8:-100;
   if(hist)score-=35;
   if(isMaintenanceIntent(q)&&!isPartCodeIntent(q)){
