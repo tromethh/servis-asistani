@@ -255,7 +255,7 @@ function resolveParts(records,model,type,all,allowConflicts,variantHint){
  };
  const byName=new Map();
  c.forEach(x=>{
-  const recordId=variant(x.r);
+  const recordId=String(x.r.id||((x.r.title||"")+"|"+(x.r.group||"")));
   const perRecord=new Map();
   x.rows.forEach(r=>{
    const key=rowIdentity(r);
