@@ -2138,6 +2138,18 @@ async function sendQuestion(){
   // Yapay zekâ yorumunun tahmin ettiği model aktif modele dönüştürülmez; model yalnızca kullanıcı mesajı veya açık takip bağlamından alınır.
   const researchQuestion=[context.effectiveQuestion,...(interpretation?.search_queries||[])].filter(Boolean).join(' | ');
   let matches=expandedRecordSearch(context.effectiveQuestion,model,interpretation);
+  // V12 boru sallanması/esnemesi için bilgi bankasındaki açık garanti kuralı,
+  // semantik yorumlayıcının kararına veya web araştırmasına bırakılmadan uygulanır.
+  const pipeSwayRecord=engine?.resolvePipeSwayWarranty?.(state.records||[],q,model);
+  if(pipeSwayRecord){
+   const answer='V12 borusunda kullanıma engel sallanma veya esneme varsa, Bilgi Hazinesi’ndeki “'+(pipeSwayRecord.title||'Ürün Garanti ve Destek Kapsamı Kuralları')+'” kaydına göre garanti kapsamında order açılabilir. Kayıt ayrıca borudaki pim kırılmasını da bu kapsamda belirtiyor.\n\nBu yönlendirme, kayıtta belirtilen kullanıma engel sallanma/esneme durumu içindir; her gevşeme veya ses için otomatik garanti onayı anlamına gelmez.';
+   setBubbleAnswer(loading,answer);loading.classList.add('knowledge-result');
+   state.chat.push({q,answer,model,effectiveQuestion:context.effectiveQuestion,partType:'boru',partCode:''});
+   const saved=loadJSON('nova_chat',[]);saved.push({q,answer,model,effectiveQuestion:context.effectiveQuestion,partType:'boru',partCode:'',at:new Date().toISOString()});saveJSON('nova_chat',saved.slice(-30));
+   attachAnswerFeedback(loading,q,answer,pipeSwayRecord);
+   const relatedBtn=document.createElement('button');relatedBtn.type='button';relatedBtn.className='related-record-link';relatedBtn.textContent='İlgili kaydı görüntüle · '+pipeSwayRecord.title;relatedBtn.dataset.relatedRecord=pipeSwayRecord.id;loading.append(relatedBtn);
+   return;
+  }
   const robotClarification=resolveRobotMappingModelClarification(context.effectiveQuestion||q,matches);
   if(robotClarification){
    const answer=robotClarification;
