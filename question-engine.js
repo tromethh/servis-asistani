@@ -26,11 +26,11 @@ const SYN={
  temizle:["temizlik","clean","cleaning","wash","yıka"]
 };
 function norm(v){return String(v||"").replace(/\b(SV\s?\d{2,3}|V\s?\d{1,2}[A-Z]?|GEN\s?5)(?=[A-ZÇĞİÖŞÜ])/gi,"$1 ").toLocaleLowerCase("tr-TR").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/ı/g,"i").replace(/\bgovede\b/g,"govde").replace(/\bstoktu\b/g,"stokta").replace(/\blaser\b/g,"lazer").replace(/\bfilters?\b/g,"filtre").replace(/[^a-z0-9]+/g," ").replace(/\s+/g," ").trim();}
-const STEM={filtresi:"filtre",filtreyi:"filtre",filtrenin:"filtre",filtreler:"filtre",filtreleri:"filtre",haznesi:"hazne",hazneyi:"hazne",haznenin:"hazne",boruda:"boru",boruya:"boru",boruyu:"boru",borudan:"boru",borusuna:"boru",borusunu:"boru",borusunda:"boru",borusunun:"boru",borusundaki:"boru",pimde:"pim",pimin:"pim",pimini:"pim",piminde:"pim",piminden:"pim",piminin:"pim",basliginda:"baslik",basligina:"baslik",basligini:"baslik",kirigi:"kirik",kiriklari:"kirik",kiriklarinda:"kirik",kirilmasi:"kirik",kirilma:"kirik",basligi:"baslik",basligini:"baslik",basliklari:"baslik",bataryasi:"batarya",bataryayi:"batarya",parcasi:"parca",parcanin:"parca",kodlari:"kod",kodunu:"kod",kodu:"kod",temizlenir:"temizlik",temizlenmelidir:"temizlik",temizlenmeli:"temizlik",temizlenmesi:"temizlik",temizligi:"temizlik",temizligini:"temizlik",temizleme:"temizlik",temizlemek:"temizlik",yikanir:"yika",yikanmali:"yika",yikanmalidir:"yika",yikanarak:"yika",yikanip:"yika",yikama:"yika",yikayin:"yika",garantisi:"garanti",garantinin:"garanti",ucreti:"ucret",ucretini:"ucret",ucretler:"ucret",ucretleri:"ucret",ucretli:"ucret",ucretsiz:"ucret",fiyati:"fiyat",fiyatini:"fiyat",bedeli:"bedel",bedelini:"bedel",motorunda:"motor",motoru:"motor",ucretli:"ucret",tamiri:"tamir",tamirini:"tamir",uygulamasini:"uygulama",uygulamasi:"uygulama",baglayabilirim:"bagla",baglanir:"bagla",baglanmiyor:"bagla",kurutulmalidir:"kurut",kurutulmali:"kurut",kurutulmasi:"kurut",kurutun:"kurut",kurutulup:"kurut",gonderimlerinde:"gonderim",gonderiminde:"gonderim",gonderimleri:"gonderim",gonderimi:"gonderim",gonderilmesi:"gonderim",gonderilir:"gonderim",sureci:"surec",surecleri:"surec",haritalandirilir:"haritalandirma",haritalama:"haritalandirma",haritalandirmak:"haritalandirma"};
+const STEM={filtresi:"filtre",filtreyi:"filtre",filtrenin:"filtre",filtreler:"filtre",filtreleri:"filtre",haznesi:"hazne",hazneyi:"hazne",haznenin:"hazne",boruda:"boru",boruya:"boru",boruyu:"boru",borudan:"boru",borusuna:"boru",borusunu:"boru",borusunda:"boru",borusunun:"boru",borusundaki:"boru",pimde:"pim",pimin:"pim",pimini:"pim",piminde:"pim",piminden:"pim",piminin:"pim",basliginda:"baslik",basligina:"baslik",basligini:"baslik",basliginin:"baslik",filtrede:"filtre",saatte:"saat",kirigi:"kirik",kiriklari:"kirik",kirikta:"kirik",kurutulmaliyim:"kurut",kurutulmalıyım:"kurut",kurutmalıyım:"kurut",sallanma:"sallan",sallanmasi:"sallan",sallanıyor:"sallan",kiriklari:"kirik",kiriklarinda:"kirik",kirilmasi:"kirik",kirilma:"kirik",basligi:"baslik",basligini:"baslik",basliklari:"baslik",bataryasi:"batarya",bataryayi:"batarya",parcasi:"parca",parcanin:"parca",kodlari:"kod",kodunu:"kod",kodu:"kod",temizlenir:"temizlik",temizlenmelidir:"temizlik",temizlenmeli:"temizlik",temizlenmesi:"temizlik",temizligi:"temizlik",temizligini:"temizlik",temizleme:"temizlik",temizlemek:"temizlik",yikanir:"yika",yikanmali:"yika",yikanmalidir:"yika",yikanarak:"yika",yikanip:"yika",yikama:"yika",yikayin:"yika",garantisi:"garanti",garantinin:"garanti",ucreti:"ucret",ucretini:"ucret",ucretler:"ucret",ucretleri:"ucret",ucretli:"ucret",ucretsiz:"ucret",fiyati:"fiyat",fiyatini:"fiyat",bedeli:"bedel",bedelini:"bedel",motorunda:"motor",motoru:"motor",ucretli:"ucret",tamiri:"tamir",tamirini:"tamir",uygulamasini:"uygulama",uygulamasi:"uygulama",baglayabilirim:"bagla",baglanir:"bagla",baglanmiyor:"bagla",kurutulmalidir:"kurut",kurutulmali:"kurut",kurutulmasi:"kurut",kurutun:"kurut",kurutulup:"kurut",gonderimlerinde:"gonderim",gonderiminde:"gonderim",gonderimleri:"gonderim",gonderimi:"gonderim",gonderilmesi:"gonderim",gonderilir:"gonderim",sureci:"surec",surecleri:"surec",haritalandirilir:"haritalandirma",haritalama:"haritalandirma",haritalandirmak:"haritalandirma"};
 function stemToken(token){
  const t=String(token||"");
  if(STEM[t])return STEM[t];
- const suffixes=["sundaki","sunda","sunun","unun","inin","inde","inda","ina","ini","lari","leri","larin","lerin","larimizdan","lerimizden","larinizdan","lerinizden","larimiz","lerimiz","lariniz","leriniz","larindan","lerinden","larinda","lerinde","larinin","lerinin","larina","lerine","lardan","lerden","larda","lerde","larini","lerini","siniz","sınız","sunuz","sünüz","imiz","ımız","umuz","ümüz","iniz","ınız","unuz","ünüz","indan","inden","unda","ünde","suna","sine","sini","sunu","sünü","daki","deki","taki","teki","dan","den","tan","ten","nin","nın","nun","nün","yla","yle","lar","ler","dır","dir","dur","dür","tır","tir","tur","tür","mış","miş","muş","müş","yor","ıyor","iyor","uyor","üyor","acak","ecek","malı","meli","arak","erek","ınca","ince","unca","ünce","yıp","yip","yup","yüp","ıp","ip","up","üp","mak","mek","nda","nde","nı","ni","nu","nü","ya","ye","da","de","ta","te","ı","i","u","ü","a","e"];
+ const suffixes=["sundaki","sunda","sunun","unun","inin","inde","inda","ina","ini","lari","leri","larin","lerin","larimizdan","lerimizden","larinizdan","lerinizden","larimiz","lerimiz","lariniz","leriniz","larindan","lerinden","larinda","lerinde","larinin","lerinin","larina","lerine","lardan","lerden","larda","lerde","larini","lerini","siniz","sınız","sunuz","sünüz","imiz","ımız","umuz","ümüz","iniz","ınız","unuz","ünüz","indan","inden","unda","ünde","suna","sine","sini","sunu","sünü","daki","deki","taki","teki","dan","den","tan","ten","nin","nın","nun","nün","yla","yle","lar","ler","dır","dir","dur","dür","tır","tir","tur","tür","mış","miş","muş","müş","yor","ıyor","iyor","uyor","üyor","acak","ecek","malı","meli","arak","erek","ınca","ince","unca","ünce","yıp","yip","yup","yüp","ıp","ip","up","üp","mak","mek","nda","nde","nı","ni","nu","nü"];
  for(const suffix of suffixes){
   if(t.endsWith(suffix)&&t.length-suffix.length>=3){
    let root=t.slice(0,-suffix.length);
@@ -92,6 +92,13 @@ function modelMatch(r,m,strict){
  if(!m)return true;
  const p=models(String(x.title||"")+" "+String(x.group||"")),c=models(x.content);
  const requested=String(m).toUpperCase().replace(/\s+/g,"");
+ // A service code (SV20, SV47, SV55...) identifies a concrete variant.
+ // Do not let a broad family alias turn an older V8 into the newer SV55.
+ if(/^SV\d/.test(requested)){
+  if(p.includes(requested)||c.includes(requested))return true;
+  if(p.length||c.length)return false;
+  return !strict;
+ }
  const requestAliases=new Set(aliases(requested).map(norm));
  const hit=list=>list.some(token=>{
   const key=norm(token);
@@ -100,9 +107,6 @@ function modelMatch(r,m,strict){
  });
  const primaryConsumers=p.filter(z=>/^(V\d|GEN5)/.test(z));
  if(/^(V\d|GEN5)/.test(requested)&&primaryConsumers.length&&!primaryConsumers.includes(requested))return false;
- // Model identity may be recorded in the body of an FS/OCR document rather than its title.
- // Strict means an explicit matching model/family must exist somewhere in the record,
- // not that the title must contain it.
  if(hit(p)||hit(c))return true;
  if(strict)return false;
  return p.length+c.length===0;
