@@ -1451,16 +1451,17 @@ function showNoResult(bubble){
  const box=document.createElement('section');box.className='no-result-card';
  const label=document.createElement('strong');label.textContent='SONUÇ YOK';box.append(label);bubble.append(box);
 }
-function sanitizeGeneralResearchAnswer(answer,sourceText){
+function sanitizeGeneralResearchAnswer(answer,sourceText,codeEvidence=''){
  let safe=String(answer||'');
  const source=String(sourceText||'');
  const sourceDigits=source.replace(/\D/g,'');
+ const codeSource=source+' '+String(codeEvidence||'');
  const phonePattern=/(?<!\d)(?:\+?90[\s().-]*)?0?[\s().-]*(?:444[\s().-]*\d{3}[\s().-]*\d{3}|(?:850|2\d{2}|3\d{2}|4\d{2}|5\d{2})[\s().-]*\d{3}[\s().-]*\d{2}[\s().-]*\d{2})(?!\d)/g;
  safe=safe.replace(phonePattern,match=>sourceDigits.includes(match.replace(/\D/g,''))?match:'[Kaynaklarda doğrulanmış telefon numarası bulunmuyor.]');
  const pricePattern=/(?:₺\s*)?\b\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{1,2})?\s*(?:TL|₺)\b/gi;
  const sourceCompact=source.toLocaleLowerCase('tr-TR').replace(/\s+/g,'');
  safe=safe.replace(pricePattern,match=>sourceCompact.includes(match.toLocaleLowerCase('tr-TR').replace(/\s+/g,''))?match:'[Kaynaklarda doğrulanmış fiyat bulunmuyor.]');
- safe=safe.replace(/\b\d{5,}-\d{2,}\b/g,code=>source.includes(code)?code:'[Kaynaklarda doğrulanmış parça kodu bulunmuyor.]');
+ safe=safe.replace(/\b\d{5,}-\d{2,}\b/g,code=>codeSource.includes(code)?code:'[Kaynaklarda doğrulanmış parça kodu bulunmuyor.]');
  return safe;
 }
 function sanitizeGroundedAnswer(answer,sourceText){
@@ -1529,7 +1530,7 @@ async function runGeneralResearch(ctx){
     ?'Otomatik yanıt motorları şu anda kullanılamıyor. Aşağıda bulunan kaynaklardan alınan bilgiler yer alıyor; bunlar Dyson tarafından doğrulanmış kabul edilmemelidir.\\n\\n'+excerpts.join('\\n\\n')
     :'Genel kaynaklar bulundu ancak içerikleri güvenilir bir yanıt oluşturmak için yeterli değil.';
   }
-  answer=sanitizeGeneralResearchAnswer(answer,sourceText);
+  answer=sanitizeGeneralResearchAnswer(answer,sourceText,recordContext(matches,effectiveQuestion||question,model));
   body.replaceChildren();renderAssistantText(body,answer);
   results.slice(0,4).forEach(r=>{const a=document.createElement('a');a.className='general-source-link';a.href=r.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=r.title||r.url;card.append(a);});
   return {results,answer};
@@ -2016,7 +2017,7 @@ async function runApprovedResearch(ctx){
     if(!general.results.length)return {results:[],answer:'SONUÇ YOK',webContext:''};
    }
   }
-  answer=sanitizeGeneralResearchAnswer(answer,webContext);
+  answer=sanitizeGeneralResearchAnswer(answer,webContext,details.code||'');
   if(silent){
    if(webContext)addSuggestedQuestions(bubble,question,answer||'Bilgi Hazinesi yanıtı',model,matches,webContext);
    return {results:relevant,answer,webContext};
