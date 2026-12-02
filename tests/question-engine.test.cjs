@@ -482,3 +482,5 @@ test("V12 boru esneme and sallanma complaint resolves the warranty FS record det
   assert.equal(E.resolvePipeSwayWarranty([v15,fs],"V15 boruda esneme sallanma var","V15"),null);
   assert.equal(E.resolvePipeSwayWarranty([v15,fs],"boruda esneme sallanma var",""),null);
 });
+
+// Regression suite includes V12/SV20 pipe-sway warranty matching.
