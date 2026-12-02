@@ -97,9 +97,9 @@ test("V12 filter-care evidence reaches AI assessment instead of forced web resea
     "function detectPartType",
     ["callAI","parseJSON","recordContext","window"],
     [
-      async () => { called=true; return JSON.stringify({decision:"answer",reason:"V12 bakım kaydı yeterli."}); },
+      async () => { called=true; return JSON.stringify({decision:"answer",reason:"V12 bakım kaydı yeterli.",selected_record_ids:["v12-care"]}); },
       JSON.parse,
-      () => "V12 filtre bakım kaydı",
+      () => "[KAYNAK 1] V12 Filtre Bakım Rehberi | Kayıt ID: v12-care\nFiltre ayda bir duru soğuk suyla yıkanmalıdır. 24 saat kurutulmalıdır.",
       { DysonQuestionEngine:E }
     ]
   );
@@ -157,8 +157,8 @@ test("blue and purple filter comparison is grounded in the matching Dyson part r
   const compare = appFunction(
     "function resolveFilterComparison",
     "function resolvePartVariantHint",
-    ["window","state"],
-    [{ DysonQuestionEngine:E }, { records }]
+    ["window","state","extractDysonModel"],
+    [{ DysonQuestionEngine:E }, { records }, () => ""]
   );
   const answer = compare([]);
   assert.match(answer,/975286-01/);
@@ -167,30 +167,49 @@ test("blue and purple filter comparison is grounded in the matching Dyson part r
   assert.doesNotMatch(answer,/unrelated-color/);
 });
 
-test("V15 service fee question answers from the matching FS record without inventing a price", () => {
-  const resolve = appFunction(
-    "function resolveKnownServiceFeeAnswer",
-    "function resolvePartDetails",
-    ["window"],
-    [{ DysonQuestionEngine: E }]
+test("generic V15 service fee assessment distinguishes paid/free guidance from an exact price", async () => {
+  let prompt = "";
+  const assess = appFunction(
+    "async function assessKnowledge",
+    "function detectPartType",
+    ["callAI","parseJSON","recordContext","window"],
+    [
+      async parts => { prompt = parts[0].text; return JSON.stringify({decision:"answer",reason:"FS kaydı ücretli yönlendirmeyi açıkça belirtiyor.",selected_record_ids:["v15-service","not-in-evidence"]}); },
+      JSON.parse,
+      () => "[KAYNAK 1] V15 Cihaz Borusu Esneme ve Servis Süreci | Kayıt ID: v15-service\nÜcretsiz destek sunulamayacağı ve ücretli boru alımına yönlendirilmesi gerektiği belirtilmiş. Net tutar yok.",
+      { DysonQuestionEngine:E }
+    ]
   );
-  const v15 = {
-    id: "v15-service",
-    category: "Arıza",
-    group: "Geneli",
-    title: "V15 Cihaz Borusu Esneme ve Servis Süreci",
-    content: "V15 cihazın borusunda esneme olduğu, cihaz V12 olmadığı için ücretsiz gönderilemediği belirtilmiştir. Serviste bu boru hususunda ücretsiz destek sunulamayacağı ve ücretli boru alımına yönlendirilmesi gerektiği ifade edilmiştir."
-  };
-  const result = resolve("V15 servis süreci ücreti", "V15", [v15]);
-  assert.equal(result.record.id, "v15-service");
-  assert.match(result.answer, /ücretli boru alımına yönlendirme/);
-  assert.match(result.answer, /net ücret tutarı bulunmuyor/);
-  assert.match(result.answer, /genel V15 servis tarifesi değildir/);
-  assert.equal(resolve("V15 servis süreci ücreti", "V15", [{
-    ...v15, id: "v12-service", title: "V12 Cihaz Borusu Esneme ve Servis Süreci"
-  }]), null);
+  const result = await assess("V15 servis süreci ücreti","V15",[{id:"v15-service",title:"V15 Cihaz Borusu Esneme ve Servis Süreci",content:"Ücretli boru alımına yönlendirilmelidir."}],"",[]);
+  assert.equal(result.decision,"answer");
+  assert.deepEqual(result.selectedRecordIds,["v15-service"]);
+  assert.match(prompt,/selected_record_ids/);
+  assert.match(prompt,/ücretin uygulanıp uygulanmadığını/);
+  assert.match(prompt,/Kesin tutar soruluyorsa/);
 });
 
+test("natural-language queries are interpreted; only exact part-number lookups skip AI", () => {
+  assert.match(appSource,/const quickLookup=!photo&&\/\\b\\d\{5,\}-\\d\{2,\}\\b\/\.test\(q\)/);
+  assert.doesNotMatch(appSource,/isMyDysonConnectIntent\(q\).*quickLookup/);
+  assert.doesNotMatch(appSource,/isRobotMappingIntent\(q\).*quickLookup/);
+});
+
+test("filter comparison asks for a model when the knowledge base contains multiple variants", () => {
+  const records = [
+    {id:"v8",category:"Parça Kodları",group:"V8 Cyclone (SV55)",title:"V8 Cyclone (SV55) Filtre Parça Listesi",content:"Ön Filtre (Mor) | 975286-01 | SV55\nÖn Filtre (Mavi) | 975286-02 | SV55"},
+    {id:"v12",category:"Parça Kodları",group:"V12 (SV20)",title:"V12 (SV20) Filtre Parça Listesi",content:"Ön Filtre (Mor) | 971500-01 | SV20\nÖn Filtre (Mavi) | 971501-01 | SV20"}
+  ];
+  const compare = appFunction(
+    "function resolveFilterComparison",
+    "function resolvePartVariantHint",
+    ["window","state","extractDysonModel"],
+    [{DysonQuestionEngine:E},{records},()=>""]
+  );
+  const answer = compare([], "Mavi ve mor filtre arasındaki fark nedir");
+  assert.match(answer,/model kodunu/);
+  assert.match(answer,/V8 Cyclone/);
+  assert.match(answer,/V12/);
+});
 test("general research strips phone numbers and prices absent from its sources", () => {
   const sanitize = appFunction(
     "function sanitizeGeneralResearchAnswer",
@@ -198,12 +217,86 @@ test("general research strips phone numbers and prices absent from its sources",
     [],
     []
   );
-  const unsafe = sanitize("Dyson'u 444 444 444 numarasından arayın. Ücret 1.500 TL.", "Kaynakta telefon ve fiyat bilgisi bulunmuyor.");
+  const unsafe = sanitize("Dyson'u 444 444 444 numarasından arayın. Ücret 1.500 TL. Kod 123456-78.", "Kaynakta telefon, fiyat ve kod bilgisi bulunmuyor.");
   assert.equal(unsafe.includes("444 444 444"), false);
   assert.equal(unsafe.includes("1.500 TL"), false);
+  assert.equal(unsafe.includes("123456-78"), false);
   assert.ok(unsafe.includes("doğrulanmış telefon numarası bulunmuyor"));
   assert.ok(unsafe.includes("doğrulanmış fiyat bulunmuyor"));
-  const grounded = sanitize("Dyson'u 444 444 444 numarasından arayın. Ücret 1.500 TL.", "İletişim: 444 444 444. Servis ücreti: 1.500 TL.");
+  const grounded = sanitize("Dyson'u 444 444 444 numarasından arayın. Ücret 1.500 TL. Kod 123456-78.", "İletişim: 444 444 444. Servis ücreti: 1.500 TL. Kod 123456-78.");
   assert.ok(grounded.includes("444 444 444"));
   assert.ok(grounded.includes("1.500 TL"));
+  const knownCode = sanitize("Parça kodu 965272-01.", "Dyson sayfasında fiyat bilgisi yok.", "965272-01");
+  assert.equal(knownCode.includes("965272-01"),true);
+});
+
+
+test("FS OCR escaped newlines are normalized before indexing and storage", () => {
+  const normalize = appFunction(
+    "function normalizeStoredText",
+    "function normalize(",
+    [],
+    []
+  );
+  const input = "SORU:\\\\nV12 filtresi nasıl temizlenir\\\\n\\\\nYANIT:\\\\nAyda bir soğuk suyla yıkayın.";
+  const result = normalize(input);
+  assert.equal(result.includes("\\\\n"),false);
+  assert.match(result,/SORU:\nV12 filtresi nasıl temizlenir\n\nYANIT:/);
+});
+
+test("grounded knowledge answers cannot invent a phone, price or part code", () => {
+  const sanitizeBase = appFunction(
+    "function sanitizeGeneralResearchAnswer",
+    "function sanitizeGroundedAnswer",
+    [],
+    []
+  );
+  const sanitize = appFunction(
+    "function sanitizeGroundedAnswer",
+    "async function runGeneralResearch",
+    ["sanitizeGeneralResearchAnswer"],
+    [sanitizeBase]
+  );
+  const answer = sanitize(
+    "Dyson'u 444 444 444 numarasından arayın. Ücret 1.500 TL. Parça kodu 123456-78.",
+    "V15 boru esneme süreci ücretli boru alımına yönlendirilmelidir; tutar ve telefon numarası kayıtlı değil."
+  );
+  assert.equal(answer.includes("444 444 444"),false);
+  assert.equal(answer.includes("1.500 TL"),false);
+  assert.equal(answer.includes("123456-78"),false);
+});
+
+test("grounded answer and assessment prompts prohibit mixing model-specific FS sections", async () => {
+  let prompt = "";
+  const assess = appFunction(
+    "async function assessKnowledge",
+    "function detectPartType",
+    ["callAI","parseJSON","recordContext","window"],
+    [
+      async parts => { prompt=parts[0].text; return JSON.stringify({decision:"clarify",reason:"Model-specific sections differ.",clarifying_question:"Cihazınızın model kodu nedir?"}); },
+      JSON.parse,
+      () => "[KAYNAK] Çok modelli FS kaydı",
+      {DysonQuestionEngine:E}
+    ]
+  );
+  const result = await assess("Boru pim kırığı için destek var mı?","",[{id:"multi",title:"Çok modelli FS",content:"V12 ... GEN5 ..."}],"",[]);
+  assert.equal(result.decision,"clarify");
+  assert.match(prompt,/yalnızca aktif modelle aynı satır\/bölümü kullan/);
+  assert.match(appSource,/Bir kaynakta birden fazla model varsa yalnızca aktif modele ait satırları kullan/);
+});
+
+test("HH and CY model codes are accepted as model-only follow-up replies", () => {
+  assert.match(appSource,/hh\|cy\|ab\|er\|rb/);
+});
+
+
+test("LLM-selected evidence IDs restrict the final answer context to the chosen records", () => {
+  const select = appFunction(
+    "function selectAnswerRecords",
+    "function resolvePartDetails",
+    [],
+    []
+  );
+  const matches = [{id:"a",title:"A"},{id:"b",title:"B"},{id:"c",title:"C"}];
+  assert.deepEqual(select(matches,["c","a"]),[matches[0],matches[2]]);
 });

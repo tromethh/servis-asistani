@@ -324,3 +324,169 @@ test("V15 service fee phrasing retrieves the specific paid-pipe service record",
   assert.equal(results[0]?.record.id, "v15-service");
   assert.ok(E.tokens("ücreti").includes("ucret"));
 });
+
+
+test("Turkish case suffixes and verb forms normalize to the same technical terms", () => {
+  const tokens = E.tokens("Borusunda pim kırığı var, filtreyi yıkayıp kurutmalıyım");
+  assert.ok(tokens.includes("boru"));
+  assert.ok(tokens.includes("pim"));
+  assert.ok(tokens.includes("kirik"));
+  assert.ok(tokens.includes("filtre"));
+  assert.ok(tokens.includes("yika"));
+  assert.ok(tokens.includes("kurut"));
+});
+
+test("strict model matching accepts a model written inside an FS body", () => {
+  const fs = {
+    id:"fs-body-model",category:"Süreçler",group:"Geneli",title:"Ürün Garanti ve Destek Kapsamı Kuralları",
+    content:"V12 cihazların borusunda yaşanan pim kırılması için garanti kapsamında order girebiliriz."
+  };
+  assert.equal(E.modelMatches(fs,"V12",true),true);
+  assert.ok(E.searchRecords([fs],"V12 boruda pim kırığı","V12",{}).some(x=>x.record.id==="fs-body-model"));
+});
+
+test("SV20 resolves through its V12 family alias even when the title only says V12", () => {
+  const v12 = {
+    id:"v12-alias",category:"Parça Kodları",group:"Geneli",title:"V12 Parça Listesi",
+    content:"V12 (SV20/SV26/SV30) uyumlu cihazlar. Lazer başlık | 972522-02 | SV20."
+  };
+  assert.equal(E.modelMatches(v12,"SV20",true),true);
+  assert.ok(E.searchRecords([v12],"SV20 başlık kodu","SV20",{}).some(x=>x.record.id==="v12-alias"));
+});
+
+test("a specific boru-pim FS record outranks a generic V15 boru-esneme record", () => {
+  const fs = {
+    id:"fs-pipe-pin",category:"Garanti Süreci",group:"Geneli",title:"Ürün Garanti ve Destek Kapsamı Kuralları",
+    content:"V12 cihazların borusunda yaşanan pim kırılması ve kullanıma engel sallanma, esneme durumu için garanti kapsamında order girebiliriz. ÜRÜN MODELİ: V12."
+  };
+  const unrelated = {
+    id:"v15-pipe-flex",category:"Arıza",group:"Geneli",title:"V15 Cihaz Borusu Esneme ve Servis Süreci",
+    content:"V15 cihazın borusunda esneme olduğu, siklon bölgesi değiştirilmiş ancak boru kısmı sallanmaya devam etmektedir."
+  };
+  const results = E.searchRecords([unrelated,fs],"Boruda pim kırığı var ne yapmalıyım","",{});
+  assert.equal(results[0].record.id,"fs-pipe-pin");
+  assert.equal(results.some(x=>x.record.id==="v15-pipe-flex"),false);
+});
+
+test("escaped FS question-answer records are parsed for historical phrasing examples", () => {
+  const qa = {
+    id:"nova_q_escaped",category:"Sorulan Sorular",group:"Soru-Cevap",title:"SV47 motorbar başlık kodları",
+    content:"SORU:\\\\nSv47 motorbar başlık kodları nedir\\\\n\\\\nYANIT:\\\\nSV47 motorbar başlık kodu 974950-01'dir."
+  };
+  assert.equal(E.isHistoryRecord(qa),true);
+  const parsed = E.parseQuestionAnswer(qa);
+  assert.equal(parsed.question,"Sv47 motorbar başlık kodları nedir");
+  assert.match(parsed.answer,/974950-01/);
+});
+
+test("filter comparison scoring prefers records that contain both front-filter colors", () => {
+  const unrelated = {
+    id:"generic-blue",category:"Teknik Özellikler",group:"Geneli",title:"Clean Wash Hygiene Ürün Özellikleri",
+    content:"Mavi gövde ve mor temizlik haznesi. Filtre bakımı için su kullanın."
+  };
+  const parts = {
+    id:"v8-filter-parts",category:"Parça Kodları",group:"V8 Cyclone (SV55)",title:"V8 Cyclone (SV55) Parça Kodları",
+    content:"Ön Filtre (Mor) | 975286-01 | SV55\nÖn Filtre (Mavi) | 975286-02 | SV55"
+  };
+  const results = E.searchRecords([unrelated,parts],"Mavi ve mor filtre arasındaki fark nedir","",{});
+  assert.equal(results[0].record.id,"v8-filter-parts");
+});
+
+test("maintenance evidence must match the component named in the question", () => {
+  const wrongComponent = {
+    id:"v12-head-clean",category:"Bakım",group:"V12",title:"V12 Başlık Temizliği",
+    content:"Başlık içindeki rollerı çıkarın, temizleyin ve 24 saat kurutun."
+  };
+  assert.equal(E.hasProceduralEvidence([wrongComponent],"V12 filtresi nasıl temizlenir"),false);
+  const rightComponent = {
+    id:"v12-filter-clean",category:"Bakım",group:"V12",title:"V12 Filtre Bakım Rehberi",
+    content:"Filtreyi ayda bir duru soğuk suyla yıkayın. 24 saat oda sıcaklığında kurutun."
+  };
+  assert.equal(E.hasProceduralEvidence([rightComponent],"V12 filtresi nasıl temizlenir"),true);
+});
+
+
+test("SV20 part lookup excludes the SV46-only Submarine head", () => {
+  const family = {
+    id:"v12-family-parts",category:"Parça Kodları",group:"V12",
+    title:"V12 (SV20/SV46) Uyumlu Parça Kodları",
+    content:"V12 (SV20/SV46)\nLazer Slim Fluffy | 972522-02 | SV20/SV46\nMotorbar | 972182-02 | SV20/SV46\nSubmarine Başlık | 974690-02 | Yalnızca SV46 modeli için uyumludur."
+  };
+  const sv20 = E.resolvePartCodes([family],"SV20","başlık",false,false,"");
+  const sv46 = E.resolvePartCodes([family],"SV46","başlık",false,false,"");
+  assert.equal(sv20.status,"found");
+  assert.equal(sv20.rows.some(row=>/submarine/i.test(row.name)),false);
+  assert.equal(sv46.rows.some(row=>/submarine/i.test(row.name)),true);
+});
+
+test("V12 family can include a variant-only part with its explicit compatibility warning", () => {
+  const family = {
+    id:"v12-family-parts",category:"Parça Kodları",group:"V12",
+    title:"V12 (SV20/SV46) Uyumlu Parça Kodları",
+    content:"V12 (SV20/SV46)\nLazer Slim Fluffy | 972522-02 | SV20/SV46\nSubmarine Başlık | 974690-02 | Yalnızca SV46 modeli için uyumludur."
+  };
+  const result = E.resolvePartCodes([family],"V12","başlık",false,false,"");
+  const submarine = result.rows.find(row=>/submarine/i.test(row.name));
+  assert.ok(submarine);
+  assert.match(submarine.compatibilityNote,/SV46/);
+});
+
+test("a model-specific title blocks stray model mentions in an unrelated product document", () => {
+  const carBoat = {
+    id:"hh15-parts",category:"Parça Kodları",group:"Car+Boat (HH15)",
+    title:"Car+Boat (HH15) Yedek Parça Listesi",
+    content:"Dyson V8 Cyclone and V10 Konical SV55 are other products.\nHazne | 972296-01 | HH15."
+  };
+  assert.equal(E.modelMatches(carBoat,"V8",true),false);
+  assert.equal(E.modelMatches(carBoat,"SV55",true),false);
+});
+
+test("same V12 hazne code across multiple V12 records does not trigger a false clarification", () => {
+  const records = [
+    {id:"v12-base",category:"Parça Kodları",group:"V12",title:"V12 Parça Listesi",content:"Hazne | 965272-01 | V12"},
+    {id:"v12-sv20",category:"Parça Kodları",group:"V12",title:"V12 Detect Slim (SV20) Parça Listesi",content:"Hazne | 965272-01 | SV20"}
+  ];
+  const result = E.resolvePartCodes(records,"V12","hazne",false,false,"");
+  assert.equal(result.status,"found");
+  assert.deepEqual([...new Set(result.rows.map(row=>row.code))],["965272-01"]);
+});
+
+test("V8 Cyclone hint resolves its hazne codes while broad V8 asks for the variant", () => {
+  const records = [
+    {id:"v8-old",category:"Parça Kodları",group:"V8 (SV10/SV25)",title:"V8 (SV10/SV25) Yedek Parça Listesi",content:"Hazne | 967699-01 | SV10/SV25"},
+    {id:"v8-cyclone",category:"Parça Kodları",group:"V8 Cyclone (SV55)",title:"V8 Cyclone (SV55) Parça Listesi",content:"Hazne | 975440-01 | SV55\nHazne | 975440-03 | SV55"}
+  ];
+  const broad = E.resolvePartCodes(records,"V8","hazne",false,false,"");
+  const cyclone = E.resolvePartCodes(records,"V8","hazne",false,false,"cyclone");
+  assert.equal(broad.status,"clarify");
+  assert.equal(cyclone.status,"found");
+  assert.deepEqual([...new Set(cyclone.rows.map(row=>row.code))].sort(),["975440-01","975440-03"]);
+});
+
+
+test("V12 boru esneme and sallanma complaint resolves the warranty FS record deterministically", () => {
+  const fs = {
+    id:"fs-v12-pipe-warranty",category:"Garanti Süreci",group:"Geneli",
+    title:"Ürün Garanti ve Destek Kapsamı Kuralları",
+    content:"V12 cihazların borusunda yaşanan pim kırılması ve kullanıma engel sallanma, esneme durumu için GARANTİ KAPSAMINDA order girebiliriz. 13.08.2026 ÜRÜN MODELİ: V12."
+  };
+  const v15 = {
+    id:"v15-pipe-paid",category:"Arıza",group:"Geneli",
+    title:"V15 Cihaz Borusu Esneme ve Servis Süreci",
+    content:"V15 cihazın borusunda esneme vardır. Ücretli boru alımına yönlendirilmelidir."
+  };
+  const result = E.resolvePipeSwayWarranty([v15,fs],"V12 boruda esneme sallanma var","V12");
+  assert.equal(result.id,"fs-v12-pipe-warranty");
+  assert.equal(E.resolvePipeSwayWarranty([v15,fs],"V12 boruda sallanıyor","V12").id,"fs-v12-pipe-warranty");
+  assert.equal(E.resolvePipeSwayWarranty([v15,fs],"SV20 borusu esniyor","SV20").id,"fs-v12-pipe-warranty");
+  assert.equal(E.resolvePipeSwayWarranty([v15,fs],"V15 boruda esneme sallanma var","V15"),null);
+  assert.equal(E.resolvePipeSwayWarranty([v15,fs],"boruda esneme sallanma var",""),null);
+});
+
+// Regression suite includes V12/SV20 pipe-sway warranty matching.
+
+// Latest Turkish inflection normalization included in the regression run.
+
+// Validate borusu Turkish inflection regression.
+
+// Include the final natural-language matcher revision.
