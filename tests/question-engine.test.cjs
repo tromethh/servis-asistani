@@ -404,3 +404,61 @@ test("maintenance evidence must match the component named in the question", () =
   };
   assert.equal(E.hasProceduralEvidence([rightComponent],"V12 filtresi nasıl temizlenir"),true);
 });
+
+
+test("SV20 part lookup excludes the SV46-only Submarine head", () => {
+  const family = {
+    id:"v12-family-parts",category:"Parça Kodları",group:"V12",
+    title:"V12 (SV20/SV46) Uyumlu Parça Kodları",
+    content:"V12 (SV20/SV46)\nLazer Slim Fluffy | 972522-02 | SV20/SV46\nMotorbar | 972182-02 | SV20/SV46\nSubmarine Başlık | 974690-02 | Yalnızca SV46 modeli için uyumludur."
+  };
+  const sv20 = E.resolvePartCodes([family],"SV20","başlık",false,false,"");
+  const sv46 = E.resolvePartCodes([family],"SV46","başlık",false,false,"");
+  assert.equal(sv20.status,"found");
+  assert.equal(sv20.rows.some(row=>/submarine/i.test(row.name)),false);
+  assert.equal(sv46.rows.some(row=>/submarine/i.test(row.name)),true);
+});
+
+test("V12 family can include a variant-only part with its explicit compatibility warning", () => {
+  const family = {
+    id:"v12-family-parts",category:"Parça Kodları",group:"V12",
+    title:"V12 (SV20/SV46) Uyumlu Parça Kodları",
+    content:"V12 (SV20/SV46)\nLazer Slim Fluffy | 972522-02 | SV20/SV46\nSubmarine Başlık | 974690-02 | Yalnızca SV46 modeli için uyumludur."
+  };
+  const result = E.resolvePartCodes([family],"V12","başlık",false,false,"");
+  const submarine = result.rows.find(row=>/submarine/i.test(row.name));
+  assert.ok(submarine);
+  assert.match(submarine.compatibilityNote,/SV46/);
+});
+
+test("a model-specific title blocks stray model mentions in an unrelated product document", () => {
+  const carBoat = {
+    id:"hh15-parts",category:"Parça Kodları",group:"Car+Boat (HH15)",
+    title:"Car+Boat (HH15) Yedek Parça Listesi",
+    content:"Dyson V8 Cyclone and V10 Konical SV55 are other products.\nHazne | 972296-01 | HH15."
+  };
+  assert.equal(E.modelMatches(carBoat,"V8",true),false);
+  assert.equal(E.modelMatches(carBoat,"SV55",true),false);
+});
+
+test("same V12 hazne code across multiple V12 records does not trigger a false clarification", () => {
+  const records = [
+    {id:"v12-base",category:"Parça Kodları",group:"V12",title:"V12 Parça Listesi",content:"Hazne | 965272-01 | V12"},
+    {id:"v12-sv20",category:"Parça Kodları",group:"V12",title:"V12 Detect Slim (SV20) Parça Listesi",content:"Hazne | 965272-01 | SV20"}
+  ];
+  const result = E.resolvePartCodes(records,"V12","hazne",false,false,"");
+  assert.equal(result.status,"found");
+  assert.deepEqual([...new Set(result.rows.map(row=>row.code))],["965272-01"]);
+});
+
+test("V8 Cyclone hint resolves its hazne codes while broad V8 asks for the variant", () => {
+  const records = [
+    {id:"v8-old",category:"Parça Kodları",group:"V8 (SV10/SV25)",title:"V8 (SV10/SV25) Yedek Parça Listesi",content:"Hazne | 967699-01 | SV10/SV25"},
+    {id:"v8-cyclone",category:"Parça Kodları",group:"V8 Cyclone (SV55)",title:"V8 Cyclone (SV55) Parça Listesi",content:"Hazne | 975440-01 | SV55\nHazne | 975440-03 | SV55"}
+  ];
+  const broad = E.resolvePartCodes(records,"V8","hazne",false,false,"");
+  const cyclone = E.resolvePartCodes(records,"V8","hazne",false,false,"cyclone");
+  assert.equal(broad.status,"clarify");
+  assert.equal(cyclone.status,"found");
+  assert.deepEqual([...new Set(cyclone.rows.map(row=>row.code))].sort(),["975440-01","975440-03"]);
+});
