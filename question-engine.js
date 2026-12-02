@@ -292,6 +292,7 @@ function search(records,q,model,opts){
  const ranked=[],qnorm=norm(q);
  const strictModelIntent=!!model&&(isPartCodeIntent(q)||isMaintenanceIntent(q));
  const asksMotorGeneral=/\bmotor\b/.test(qnorm)&&!/motorbar|motorhead/.test(qnorm);
+ const filterColorComparison=/(?:mavi.*mor|mor.*mavi|blue.*purple|purple.*blue)/.test(qnorm)&&/filtre|filter|hepa/.test(qnorm);
  pool.forEach(r=>{
   const identity=norm(String(r.title||"")+" "+String(r.group||""));
   if(/\b(nurovi|roborock|dreame|ecovacs|shark|irobot|roomba|xiaomi|eufy|tineco)\b/.test(identity)&&!identity.includes("dyson"))return;
@@ -321,6 +322,17 @@ function search(records,q,model,opts){
    if((" "+tok(r.title).join(" ")+" ").includes(phrase))score+=9;
    else if((" "+tok(r.group).join(" ")+" ").includes(phrase))score+=4;
   }
+  if(filterColorComparison){
+   const hay=norm(String(r.title||"")+" "+String(r.group||"")+" "+String(r.category||"")+" "+String(r.content||""));
+   const hasBlue=/mavi|blue/.test(hay),hasPurple=/mor|purple/.test(hay),hasFilter=/filtre|filter|hepa/.test(hay);
+   if(hasBlue&&hasPurple&&hasFilter){
+    score+=partRecord(r)?42:16;
+    const rows=parseRows(r);
+    const hasBlueRow=rows.some(row=>/mavi|blue/.test(norm(row.name+" "+row.description))&&/filtre|filter|hepa/.test(norm(row.name+" "+row.description)));
+    const hasPurpleRow=rows.some(row=>/mor|purple/.test(norm(row.name+" "+row.description))&&/filtre|filter|hepa/.test(norm(row.name+" "+row.description)));
+    if(hasBlueRow&&hasPurpleRow)score+=32;
+   }else score-=18;
+  }
   const locationTokens=new Set(tok(String(r.title||"")+" "+String(r.group||"")));const queryLocationTokens=new Set(tok(q));if(["bolgesi","ilcesi","mahalle","semt","district","region"].some(t=>locationTokens.has(t))&&!["bursa","ankara","izmir","gaziantep","istanbul","antalya","adana","konya","eskisehir","samsun","trabzon"].some(t=>queryLocationTokens.has(t)))score-=18;
   const titlePhrase=" "+tok(r.title).join(" ")+" ",groupPhrase=" "+tok(r.group).join(" ")+" ";
   const queryPhrase=" "+query+" ";
@@ -334,11 +346,15 @@ function search(records,q,model,opts){
    if(partRecord(r))score-=18;
    if(careHits>=2)score+=26;
   }
-  if(matched||score>0)ranked.push({record:r,score,matched,history:hist});
+  // Long natural-language queries must match more than one isolated keyword.
+  // This prevents a generic "boru" record from winning a "boruda pim kırığı" question.
+  const requiredOriginal=original.length>=3?2:original.length===2?1:0;
+  const exactPhrase=query.length>5&&(titlePhrase.includes(queryPhrase)||groupPhrase.includes(queryPhrase));
+  if(originalMatched<requiredOriginal&&!exactPhrase)return;
+  if(matched||score>0)ranked.push({record:r,score,matched,originalMatched,history:hist});
  });
- return ranked.sort((a,b)=>b.score-a.score).slice(0,24);
+ return ranked.sort((a,b)=>b.score-a.score||b.originalMatched-a.originalMatched).slice(0,24);
 }
-
 function evidence(ranked,max){
  const limit=Math.max(1200,Math.min(Number(max)||9000,9000)),out=[],seen=new Set();let used=0,count=0;
  for(const x of ranked||[]){
