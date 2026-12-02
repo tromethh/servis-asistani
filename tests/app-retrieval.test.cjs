@@ -224,3 +224,62 @@ test("general research strips phone numbers and prices absent from its sources",
   assert.ok(grounded.includes("444 444 444"));
   assert.ok(grounded.includes("1.500 TL"));
 });
+
+
+test("FS OCR escaped newlines are normalized before indexing and storage", () => {
+  const normalize = appFunction(
+    "function normalizeStoredText",
+    "function normalize",
+    [],
+    []
+  );
+  const input = "SORU:\\\\nV12 filtresi nasıl temizlenir\\\\n\\\\nYANIT:\\\\nAyda bir soğuk suyla yıkayın.";
+  const result = normalize(input);
+  assert.equal(result.includes("\\\\n"),false);
+  assert.match(result,/SORU:\nV12 filtresi nasıl temizlenir\n\nYANIT:/);
+});
+
+test("grounded knowledge answers cannot invent a phone, price or part code", () => {
+  const sanitizeBase = appFunction(
+    "function sanitizeGeneralResearchAnswer",
+    "function sanitizeGroundedAnswer",
+    [],
+    []
+  );
+  const sanitize = appFunction(
+    "function sanitizeGroundedAnswer",
+    "async function runGeneralResearch",
+    ["sanitizeGeneralResearchAnswer"],
+    [sanitizeBase]
+  );
+  const answer = sanitize(
+    "Dyson'u 444 444 444 numarasından arayın. Ücret 1.500 TL. Parça kodu 123456-78.",
+    "V15 boru esneme süreci ücretli boru alımına yönlendirilmelidir; tutar ve telefon numarası kayıtlı değil."
+  );
+  assert.equal(answer.includes("444 444 444"),false);
+  assert.equal(answer.includes("1.500 TL"),false);
+  assert.equal(answer.includes("123456-78"),false);
+});
+
+test("grounded answer and assessment prompts prohibit mixing model-specific FS sections", async () => {
+  let prompt = "";
+  const assess = appFunction(
+    "async function assessKnowledge",
+    "function detectPartType",
+    ["callAI","parseJSON","recordContext","window"],
+    [
+      async parts => { prompt=parts[0].text; return JSON.stringify({decision:"clarify",reason:"Model-specific sections differ.",clarifying_question:"Cihazınızın model kodu nedir?"}); },
+      JSON.parse,
+      () => "[KAYNAK] Çok modelli FS kaydı",
+      {DysonQuestionEngine:E}
+    ]
+  );
+  const result = await assess("Boru pim kırığı için destek var mı?","",[{id:"multi",title:"Çok modelli FS",content:"V12 ... GEN5 ..."}],"",[]);
+  assert.equal(result.decision,"clarify");
+  assert.match(prompt,/yalnızca aktif modelle aynı satır\/bölümü kullan/);
+  assert.match(appSource,/Bir kaynakta birden fazla model varsa yalnızca aktif modele ait satırları kullan/);
+});
+
+test("HH and CY model codes are accepted as model-only follow-up replies", () => {
+  assert.match(appSource,/hh\|cy\|ab\|er\|rb/);
+});
