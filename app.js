@@ -2194,7 +2194,9 @@ async function sendQuestion(){
    attachAnswerFeedback(loading,q,answer,matches[0]||null);
    return;
   }
-  if(partCodeQuestion){
+  // Açık parça koduyla birlikte stok soruluyorsa model isteme: kod doğrudan stok araştırmasına gider.
+  // Model yalnızca kod eşleştirmesi belirsizse veya kod verilmeden parça kodu isteniyorsa gereklidir.
+  if(partCodeQuestion&&!stockQuestion){
    if(!model){
     const answer='Doğru parça kodunu eşleştirebilmem için cihazın model kodunu (ör. SV20, SV30) yazar mısınız?';
     setBubbleAnswer(loading,answer);
