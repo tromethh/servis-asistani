@@ -289,11 +289,26 @@ function hasSetupEvidence(records,q){
 function isMaintenanceIntent(q){return /temiz|yika|wash|clean|bakim|kurut|rinse|replace|degistir|maintenance/.test(norm(q));}
 function hasProceduralEvidence(records,q){
  const requested=models(String(q||""))[0]||"";
+ const component=detectPartType(q);
+ const componentTerms={
+  "ana gövde":["ana govde","motor govde","main body"],
+  "hazne":["hazne","toz haznesi","dust bin"],
+  "filtre":["filtre","filter","hepa"],
+  "batarya":["batarya","pil","battery"],
+  "şarj adaptörü":["sarj adaptoru","sarj aleti","charger"],
+  "başlık":["baslik","motorbar","motorhead","fluffy","submarine"],
+  "boru":["boru","uzatma borusu","wand","tube"],
+  "rulo":["rulo","brush bar"]
+ };
  return (records||[]).some(item=>{
   const r=unwrap(item.record||item);
   if(history(r)||negativeHistory(r))return false;
   if(requested&&!modelMatch(r,requested,true))return false;
-  const text=norm(String(r.content||""));
+  const text=norm(String(r.title||"")+" "+String(r.group||"")+" "+String(r.content||""));
+  if(component){
+   const terms=componentTerms[component]||[norm(component)];
+   if(!terms.some(term=>text.includes(norm(term))))return false;
+  }
   const action=/temiz|yika|wash|clean|kurut|dry|rinse|cikar|remove|tak|install|degistir|replace/.test(text);
   const detail=/ayda|hafta|gun|saat|hour|soguk|su|water|oda sicakligi|room temperature|\b24\b|roller|adim|step|deterjan|liquid|sivi/.test(text);
   return action&&detail;
