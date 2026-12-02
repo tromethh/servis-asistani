@@ -66,18 +66,18 @@ function unwrap(r){
 }
 function modelMatch(r,m,strict){
  const x=unwrap(r),identity=norm(String(x.title||"")+" "+String(x.group||""));
- if(/\\b(nurovi|roborock|dreame|ecovacs|shark|irobot|roomba|xiaomi|eufy|tineco)\\b/.test(identity)&&!identity.includes("dyson"))return false;
+ if(/\b(nurovi|roborock|dreame|ecovacs|shark|irobot|roomba|xiaomi|eufy|tineco)\b/.test(identity)&&!identity.includes("dyson"))return false;
  if(!m)return true;
  const p=models(String(x.title||"")+" "+String(x.group||"")),c=models(x.content);
- const requested=String(m).toUpperCase().replace(/\\s+/g,"");
+ const requested=String(m).toUpperCase().replace(/\s+/g,"");
  const requestAliases=new Set(aliases(requested).map(norm));
  const hit=list=>list.some(token=>{
   const key=norm(token);
   if(requestAliases.has(key))return true;
   return aliases(token).some(alias=>requestAliases.has(norm(alias)));
  });
- const primaryConsumers=p.filter(z=>/^(V\\d|GEN5)/.test(z));
- if(/^(V\\d|GEN5)/.test(requested)&&primaryConsumers.length&&!primaryConsumers.includes(requested))return false;
+ const primaryConsumers=p.filter(z=>/^(V\d|GEN5)/.test(z));
+ if(/^(V\d|GEN5)/.test(requested)&&primaryConsumers.length&&!primaryConsumers.includes(requested))return false;
  // Model identity may be recorded in the body of an FS/OCR document rather than its title.
  // Strict means an explicit matching model/family must exist somewhere in the record,
  // not that the title must contain it.
@@ -100,7 +100,7 @@ function qa(r){
   break;
  }
  // OCR and earlier upload flows sometimes persisted escaped line breaks literally.
- v=v.replace(/\\\\{1,2}r?\\\\n/g,"\n").replace(/\\r?\\n/g,"\n");
+ v=v.replace(/\\{1,2}r/g,"\r").replace(/\\{1,2}n/g,"\n");
  const m=v.match(/(?:^|\n)\s*SORU\s*:\s*([\s\S]*?)\n+\s*(?:YANIT|CEVAP)\s*:\s*([\s\S]*)$/i);
  return m?{question:m[1].trim(),answer:m[2].trim()}:null;
 }
