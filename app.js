@@ -1974,7 +1974,7 @@ async function runApprovedResearch(ctx){
    else if(item?.stockStatus==='out_of_stock')answer='**'+details.type+' · '+checkedCode+'**\nStokta Yok';
    else if(item?.stockStatus==='not_listed')answer='**'+details.type+' · '+checkedCode+'**\nSonuç Bulunamadı';
    else answer='**'+details.type+' · '+checkedCode+'**\nDyson Türkiye ürün sayfası bulundu ancak “Sepete Ekle” veya “Haber Ver” durumu doğrulanamadı.';
-   webContext=relevant.slice(0,2).map(r=>String(r.content||'')).join('\n');
+   webContext=relevant.slice(0,2).map(r=>String(r.title||'')+'\n'+String(r.url||'')+'\n'+String(r.content||'')).join('\n');
   }else{
    webContext=relevant.slice(0,4).map((r,i)=>'[DYSON TÜRKİYE '+(i+1)+'] '+r.title+'\n'+r.url+'\n'+String(r.content||'').slice(0,4200)).join('\n\n');
    if(relevant.length){
