@@ -322,6 +322,7 @@ function isPartCodeIntent(q){const raw=String(q||"");const s=norm(raw);return /\
 function explicitContinuation(q){const s=norm(q);return /^(peki|ya|bunun|buna|ondan|stok|stokta|mevcut|var mi|hangisi|ikisi|her ikisi)\b/.test(s)||/^(bu cihaz|bu model|bu parca|bu konuda|onceki sorum|az onceki)\b/.test(s);}
 function conversationModel(q,h){const e=models(q);if(e.length)return e[0];if(!explicitContinuation(q)||!Array.isArray(h))return "";for(let i=h.length-1;i>=0;i--){const x=h[i]||{},m=models(x.model||x.effectiveQuestion||x.q||"");if(m.length)return m[0];}return "";}
 function expand(q){const orig=tok(q),all=new Set(orig);orig.forEach(t=>Object.keys(SYN).forEach(k=>{if(norm(k)===t)SYN[k].forEach(v=>tok(v).forEach(x=>all.add(x)));}));return {orig,all:[...all]};}
+function aliasesForScoring(model){return aliases(model);}
 function search(records,q,model,opts){
  opts=opts||{};
  const expanded=expand(q),terms=expanded.all,original=expanded.orig,query=original.join(" ");
@@ -379,7 +380,7 @@ function search(records,q,model,opts){
   const queryPhrase=" "+query+" ";
   if(query&&titlePhrase.includes(queryPhrase))score+=24;
   if(query&&groupPhrase.includes(queryPhrase))score+=14;
-  if(model){const identityModels=models(String(r.title||"")+" "+String(r.group||""));score+=modelMatch(r,model,true)?(identityModels.length?24:18):-18;}
+  if(model){const identityModels=models(String(r.title||"")+" "+String(r.group||""));const aliases=aliasesForScoring(model);const explicitIdentity=identityModels.some(token=>token===String(model).toUpperCase().replace(/\s+/g,"")||aliases.includes(norm(token)));score+=modelMatch(r,model,true)?(explicitIdentity?50:12):-18;}
   if(opts.partOnly)score+=partRecord(r)?8:-100;
   if(hist)score-=35;
   if(isMaintenanceIntent(q)&&!isPartCodeIntent(q)){
