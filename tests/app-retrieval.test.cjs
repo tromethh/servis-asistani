@@ -174,14 +174,16 @@ test("generic V15 service fee assessment distinguishes paid/free guidance from a
     "function detectPartType",
     ["callAI","parseJSON","recordContext","window"],
     [
-      async parts => { prompt = parts[0].text; return JSON.stringify({decision:"answer",reason:"FS kaydı ücretli yönlendirmeyi açıkça belirtiyor."}); },
+      async parts => { prompt = parts[0].text; return JSON.stringify({decision:"answer",reason:"FS kaydı ücretli yönlendirmeyi açıkça belirtiyor.",selected_record_ids:["v15-service","not-in-evidence"]}); },
       JSON.parse,
-      () => "[KAYNAK] V15 Cihaz Borusu Esneme ve Servis Süreci: ücretsiz destek sunulamayacağı ve ücretli boru alımına yönlendirilmesi gerektiği belirtilmiş. Net tutar yok.",
+      () => "[KAYNAK 1] V15 Cihaz Borusu Esneme ve Servis Süreci | Kayıt ID: v15-service\\nÜcretsiz destek sunulamayacağı ve ücretli boru alımına yönlendirilmesi gerektiği belirtilmiş. Net tutar yok.",
       { DysonQuestionEngine:E }
     ]
   );
   const result = await assess("V15 servis süreci ücreti","V15",[{id:"v15-service",title:"V15 Cihaz Borusu Esneme ve Servis Süreci",content:"Ücretli boru alımına yönlendirilmelidir."}],"",[]);
   assert.equal(result.decision,"answer");
+  assert.deepEqual(result.selectedRecordIds,["v15-service"]);
+  assert.match(prompt,/selected_record_ids/);
   assert.match(prompt,/ücretin uygulanıp uygulanmadığını/);
   assert.match(prompt,/Kesin tutar soruluyorsa/);
 });
@@ -282,4 +284,16 @@ test("grounded answer and assessment prompts prohibit mixing model-specific FS s
 
 test("HH and CY model codes are accepted as model-only follow-up replies", () => {
   assert.match(appSource,/hh\|cy\|ab\|er\|rb/);
+});
+
+
+test("LLM-selected evidence IDs restrict the final answer context to the chosen records", () => {
+  const select = appFunction(
+    "function selectAnswerRecords",
+    "function resolvePartDetails",
+    [],
+    []
+  );
+  const matches = [{id:"a",title:"A"},{id:"b",title:"B"},{id:"c",title:"C"}];
+  assert.deepEqual(select(matches,["c","a"]),[matches[0],matches[2]].sort((x,y)=>["c","a"].indexOf(x.id)-["c","a"].indexOf(y.id)));
 });
