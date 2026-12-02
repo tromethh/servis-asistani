@@ -217,14 +217,17 @@ test("general research strips phone numbers and prices absent from its sources",
     [],
     []
   );
-  const unsafe = sanitize("Dyson'u 444 444 444 numarasından arayın. Ücret 1.500 TL.", "Kaynakta telefon ve fiyat bilgisi bulunmuyor.");
+  const unsafe = sanitize("Dyson'u 444 444 444 numarasından arayın. Ücret 1.500 TL. Kod 123456-78.", "Kaynakta telefon, fiyat ve kod bilgisi bulunmuyor.");
   assert.equal(unsafe.includes("444 444 444"), false);
   assert.equal(unsafe.includes("1.500 TL"), false);
+  assert.equal(unsafe.includes("123456-78"), false);
   assert.ok(unsafe.includes("doğrulanmış telefon numarası bulunmuyor"));
   assert.ok(unsafe.includes("doğrulanmış fiyat bulunmuyor"));
-  const grounded = sanitize("Dyson'u 444 444 444 numarasından arayın. Ücret 1.500 TL.", "İletişim: 444 444 444. Servis ücreti: 1.500 TL.");
+  const grounded = sanitize("Dyson'u 444 444 444 numarasından arayın. Ücret 1.500 TL. Kod 123456-78.", "İletişim: 444 444 444. Servis ücreti: 1.500 TL. Kod 123456-78.");
   assert.ok(grounded.includes("444 444 444"));
   assert.ok(grounded.includes("1.500 TL"));
+  const knownCode = sanitize("Parça kodu 965272-01.", "Dyson sayfasında fiyat bilgisi yok.", "965272-01");
+  assert.equal(knownCode.includes("965272-01"),true);
 });
 
 
